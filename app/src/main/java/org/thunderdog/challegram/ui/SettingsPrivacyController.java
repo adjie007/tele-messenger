@@ -45,6 +45,7 @@ import org.thunderdog.challegram.telegram.TdlibUi;
 import org.thunderdog.challegram.theme.ColorId;
 import org.thunderdog.challegram.tool.UI;
 import org.thunderdog.challegram.unsorted.Passcode;
+import org.thunderdog.challegram.vault.HiddenChatsSettingsController;
 import org.thunderdog.challegram.unsorted.Settings;
 import org.thunderdog.challegram.v.CustomRecyclerView;
 
@@ -146,6 +147,8 @@ public class SettingsPrivacyController extends RecyclerViewController<SettingsPr
       items.add(new ListItem(ListItem.TYPE_VALUED_SETTING, R.id.btn_sessions, R.drawable.baseline_devices_other_24, R.string.SessionsTitle));
       items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
       items.add(new ListItem(ListItem.TYPE_VALUED_SETTING, R.id.btn_passcode, R.drawable.baseline_lock_24, R.string.PasscodeTitle));
+      items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+      items.add(new ListItem(ListItem.TYPE_VALUED_SETTING, R.id.btn_hiddenChats, R.drawable.baseline_lock_24, R.string.VaultTitle));
       items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
       if (SettingsPasskeysController.isAvailable(tdlib)) {
         items.add(new ListItem(
@@ -500,6 +503,9 @@ public class SettingsPrivacyController extends RecyclerViewController<SettingsPr
     } else if (id == R.id.btn_passcode) {
       lastClickedButton = id;
       tdlib.ui().openPasscodeSetup(this);
+    } else if (id == R.id.btn_hiddenChats) {
+      lastClickedButton = id;
+      navigateTo(new HiddenChatsSettingsController(context, tdlib));
     } else if (id == R.id.btn_passkeys) {
       SettingsPasskeysController c = new SettingsPasskeysController(context, tdlib);
       c.setArguments(new SettingsPasskeysController.Args(false, passkeys, this::setPasskeys));

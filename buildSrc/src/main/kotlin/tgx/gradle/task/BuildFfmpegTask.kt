@@ -225,10 +225,12 @@ abstract class BuildFfmpegTask : BuildNativeLibraryTask() {
       ).toPosixPath()}",
 
       PATH to arrayOf(
+        msys2Path(msys2Dir),
+        msys2Dir.get().asFile.resolve("ucrt64/bin").absolutePath,
+        msys2Dir.get().asFile.resolve("mingw64/bin").absolutePath,
         requireDir(
           prebuilt.resolve("bin")
         ).absolutePath,
-        msys2Path(msys2Dir),
         System.getenv("PATH")?.takeIf { it.isNotEmpty() }
       ).filterNotNull().joinToString(File.pathSeparator),
 

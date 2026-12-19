@@ -595,8 +595,8 @@ public class ProfileController extends ViewController<ProfileController.Args> im
     }
 
     final long chatId = ChatId.fromUserId(user.id);
-    IntList ids = new IntList(4);
-    StringList strings = new StringList(4);
+    IntList ids = new IntList(6);
+    StringList strings = new StringList(6);
 
     if (isBot) {
       if (TD.canEditBot(user)) {
@@ -661,12 +661,18 @@ public class ProfileController extends ViewController<ProfileController.Args> im
       strings.append(R.string.OpenCloudChat);
     }
 
+    if (tdlib.chat(chatId) != null) {
+      boolean hidden = tdlib.vault().isHidden(chatId);
+      ids.append(hidden ? R.id.btn_unhideChat : R.id.btn_hideChat);
+      strings.append(hidden ? R.string.VaultUnhideChat : R.string.VaultHideChat);
+    }
+
     showMore(ids.get(), strings.get(), 0);
   }
 
   private void showCommonMore () {
-    IntList ids = new IntList(4);
-    StringList strings = new StringList(4);
+    IntList ids = new IntList(6);
+    StringList strings = new StringList(6);
 
     if (canAddAnyKindOfMembers()) {
       ids.append(R.id.more_btn_addMember);
@@ -697,6 +703,13 @@ public class ProfileController extends ViewController<ProfileController.Args> im
 
     tdlib.ui().addDeleteChatOptions(getChatId(), ids, strings, false, true);
 
+    long chatId = getChatId();
+    if (chatId != 0 && tdlib.chat(chatId) != null) {
+      boolean hidden = tdlib.vault().isHidden(chatId);
+      ids.append(hidden ? R.id.btn_unhideChat : R.id.btn_hideChat);
+      strings.append(hidden ? R.string.VaultUnhideChat : R.string.VaultHideChat);
+    }
+
     if (ids.size() > 0) {
       showMore(ids.get(), strings.get(), 0);
     }
@@ -710,6 +723,19 @@ public class ProfileController extends ViewController<ProfileController.Args> im
 
   @Override
   public void onMoreItemPressed (int id) {
+    if (id == R.id.btn_hideChat) {
+      long chatId = getChatId();
+      if (chatId != 0) {
+        org.thunderdog.challegram.vault.VaultUi.hideChats(this, tdlib, new long[] { chatId }, null);
+      }
+      return;
+    } else if (id == R.id.btn_unhideChat) {
+      long chatId = getChatId();
+      if (chatId != 0) {
+        org.thunderdog.challegram.vault.VaultUi.unhideChat(tdlib, chatId);
+      }
+      return;
+    }
     if (tdlib.ui().processLeaveButton(this, null, getChatId(), id, null)) {
       return;
     }

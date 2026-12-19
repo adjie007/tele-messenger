@@ -137,6 +137,7 @@ import org.thunderdog.challegram.ui.SimpleViewPagerController;
 import org.thunderdog.challegram.ui.camera.CameraController;
 import org.thunderdog.challegram.unsorted.Passcode;
 import org.thunderdog.challegram.unsorted.Settings;
+import org.thunderdog.challegram.vault.VaultUi;
 import org.thunderdog.challegram.util.CustomTypefaceSpan;
 import org.thunderdog.challegram.util.HapticMenuHelper;
 import org.thunderdog.challegram.util.LocalNetwork;
@@ -2091,6 +2092,13 @@ public class TdlibUi extends Handler {
   }
 
   public void openChat (final TdlibDelegate context, final @NonNull TdApi.Chat chatFinal, final @Nullable ChatOpenParameters params) {
+    if (chatFinal != null && tdlib.vault().isHidden(chatFinal.id) && !tdlib.vault().isUnlocked()) {
+      ViewController<?> controller = context instanceof ViewController ? (ViewController<?>) context : UI.getCurrentStackItem();
+      if (controller != null && controller.tdlib() == tdlib) {
+        VaultUi.openVault(controller, tdlib, () -> openChat(context, chatFinal, params));
+      }
+      return;
+    }
     if (params != null && params.highlightMessageId != null) {
       params.highlightMessageId = new MessageId(chatFinal.id, params.highlightMessageId.getMessageId(), params.highlightMessageId.getOtherMessageIds());
     }
@@ -5572,6 +5580,12 @@ public class TdlibUi extends Handler {
       icons.append(hasNotifications ? R.drawable.baseline_notifications_off_24 : R.drawable.baseline_notifications_24);
     }
 
+    boolean vaultHidden = tdlib.vault().isHidden(chatId);
+    ids.append(vaultHidden ? R.id.btn_unhideChat : R.id.btn_hideChat);
+    strings.append(vaultHidden ? R.string.VaultUnhideChat : R.string.VaultHideChat);
+    colors.append(ViewController.OptionColor.NORMAL);
+    icons.append(vaultHidden ? R.drawable.baseline_visibility_24 : R.drawable.baseline_lock_24);
+
     if (position != null) {
       ids.append(position.isPinned ? R.id.btn_unpinChat : R.id.btn_pinChat);
       strings.append(position.isPinned ? R.string.UnpinFromTop : R.string.PinToTop);
@@ -6008,7 +6022,16 @@ public class TdlibUi extends Handler {
     TdApi.Chat chat = tdlib.chat(chatId);
     if (chat == null)
       return false;
-    if (actionId == R.id.btn_notifications) {
+    if (actionId == R.id.btn_hideChat) {
+      VaultUi.hideChats(context, tdlib, new long[] { chatId }, after);
+      return true;
+    } else if (actionId == R.id.btn_unhideChat) {
+      VaultUi.unhideChat(tdlib, chatId);
+      if (after != null) {
+        after.run();
+      }
+      return true;
+    } else if (actionId == R.id.btn_notifications) {
       tdlib.ui().toggleMute(context, chatId, false, after);
       return true;
     } else if (actionId == R.id.btn_pinUnpinChat) {
@@ -6126,10 +6149,15 @@ public class TdlibUi extends Handler {
               icons.append(R.drawable.baseline_call_24);
             }
           }
-          final boolean hasNotifications = tdlib.chatNotificationsEnabled(chat.id);
-          ids.append(R.id.btn_notifications);
-          strings.append(hasNotifications ? R.string.Mute : R.string.Unmute);
-          icons.append(hasNotifications ? R.drawable.baseline_notifications_off_24 : R.drawable.baseline_notifications_24);
+        final boolean hasNotifications = tdlib.chatNotificationsEnabled(chat.id);
+        ids.append(R.id.btn_notifications);
+        strings.append(hasNotifications ? R.string.Mute : R.string.Unmute);
+        icons.append(hasNotifications ? R.drawable.baseline_notifications_off_24 : R.drawable.baseline_notifications_24);
+
+        boolean vaultHidden = tdlib.vault().isHidden(chatId);
+        ids.append(vaultHidden ? R.id.btn_unhideChat : R.id.btn_hideChat);
+        strings.append(vaultHidden ? R.string.VaultUnhideChat : R.string.VaultHideChat);
+        icons.append(vaultHidden ? R.drawable.baseline_visibility_24 : R.drawable.baseline_lock_24);
         }
 
         if (!hasSelect && position != null) {

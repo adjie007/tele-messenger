@@ -71,6 +71,7 @@ import org.thunderdog.challegram.R;
 import org.thunderdog.challegram.U;
 import org.thunderdog.challegram.component.dialogs.SearchManager;
 import org.thunderdog.challegram.config.Config;
+import org.thunderdog.challegram.core.Background;
 import org.thunderdog.challegram.core.Lang;
 import org.thunderdog.challegram.data.TD;
 import org.thunderdog.challegram.emoji.Emoji;
@@ -120,6 +121,11 @@ import org.thunderdog.challegram.tool.UI;
 import org.thunderdog.challegram.tool.Views;
 import org.thunderdog.challegram.unsorted.Passcode;
 import org.thunderdog.challegram.unsorted.Settings;
+import org.thunderdog.challegram.vault.EmptyChatsController;
+import org.thunderdog.challegram.vault.HiddenChatsController;
+import org.thunderdog.challegram.vault.VaultCrypto;
+import org.thunderdog.challegram.vault.VaultManager;
+import org.thunderdog.challegram.vault.VaultUi;
 import org.thunderdog.challegram.unsorted.Test;
 import org.thunderdog.challegram.util.AppUpdater;
 import org.thunderdog.challegram.util.FeatureAvailability;
@@ -166,6 +172,29 @@ import tgx.td.TdConstants;
 public class MainController extends ViewPagerController<Void> implements Menu, MoreDelegate, OverlayButtonWrap.Callback, TdlibOptionListener, AppUpdater.Listener, ChatFoldersListener, GlobalCountersListener, Settings.ChatFolderSettingsListener {
   private static final long MAIN_PAGER_ITEM_ID = Long.MIN_VALUE;
   private static final long ARCHIVE_PAGER_ITEM_ID = Long.MIN_VALUE + 1;
+  private static final long EMPTY_PAGER_ITEM_ID = Long.MIN_VALUE + 2;
+
+  private final VaultManager.VaultListener vaultListener = new VaultManager.VaultListener() {
+    @Override
+    public void onVaultSettingsChanged () {
+      runOnUiThreadOptional(() -> {
+        if (isDestroyed()) {
+          return;
+        }
+        updatePagerSections(isAttachedToNavigationController());
+        updateVaultGestures();
+        updateVaultButton();
+      });
+    }
+  };
+  private android.view.View vaultButton;
+
+  private void updateVaultButton () {
+    if (vaultButton != null) {
+      vaultButton.setVisibility(tdlib.vault().isVaultEnabled() ? View.VISIBLE : View.GONE);
+    }
+    checkHeaderMargins();
+  }
   private static final long INVALID_PAGER_ITEM_ID = Long.MAX_VALUE;
   private static final int NO_PENDING_FILTER = -1;
 
@@ -275,6 +304,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     tdlib.listeners().subscribeToChatFoldersUpdates(this);
     tdlib.context().global().addCountersListener(this);
     Settings.instance().addChatFolderSettingsListener(this);
+    tdlib.vault().addListener(vaultListener);
     if (Settings.instance().chatFoldersEnabled()) {
       if (this.chatFolderInfos != tdlib.chatFolders()) {
         updatePagerSections(true);
@@ -375,7 +405,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
 
     context().appUpdater().addListener(this);
     if (context().appUpdater().state() == AppUpdater.State.READY_TO_INSTALL) {
-      onAppUpdateAvailable(context().appUpdater().flowType() == AppUpdater.FlowType.TELEGRAM_CHANNEL, true);
+      onAppUpdateAvailable(context().appUpdater().flowType() == AppUpdater.FlowType.TELEGRAM_CHANNEL || context().appUpdater().flowType() == AppUpdater.FlowType.GITHUB, true);
     }
   }
 
@@ -805,6 +835,54 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     composeWrap.showIfWasHidden();
   }
 
+  @Override
+  protected void onSearchInputChanged (String query) {
+    super.onSearchInputChanged(query);
+    trySearchPinUnlock(query);
+  }
+
+  private void trySearchPinUnlock (@Nullable String query) {
+    VaultManager vault = tdlib.vault();
+    if (query == null || !vault.isVaultEnabled() || !vault.settings().isUnlockSearchPinEnabled()) {
+      return;
+    }
+    int length = query.length();
+    if (length < VaultCrypto.PIN_MIN_LENGTH || length > VaultCrypto.PIN_MAX_LENGTH) {
+      return;
+    }
+    int expectedLength = vault.settings().getPinLength();
+    if (expectedLength > 0 && length != expectedLength) {
+      return;
+    }
+    for (int i = 0; i < length; i++) {
+      char c = query.charAt(i);
+      if (c < '0' || c > '9') {
+        return;
+      }
+    }
+    final String candidate = query;
+    Background.instance().post(() -> {
+      final boolean ok = vault.verifyPinSilently(candidate);
+      if (ok) {
+        UI.post(() -> {
+          if (isDestroyed()) {
+            return;
+          }
+          Runnable open = () -> {
+            if (!isDestroyed()) {
+              VaultUi.openVault(this, tdlib, () -> navigateTo(new HiddenChatsController(this.context, tdlib)));
+            }
+          };
+          if (inSearchMode()) {
+            closeSearchMode(open);
+          } else {
+            open.run();
+          }
+        });
+      }
+    });
+  }
+
   /*@Override
   protected void onEnterSelectMode () {
     super.onEnterSelectMode();
@@ -859,6 +937,9 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
 
   @Override
   protected boolean filterChatMessageSearchResult (TdApi.Chat chat) {
+    if (tdlib.vault().isHidden(chat.id)) {
+      return false;
+    }
     ChatsController c = findChatsControllerForSearchMessages();
     if (c != null) {
       TdApi.ChatList chatList = c.chatList();
@@ -959,6 +1040,11 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
 
   @Override
   public void onPageSelected (int position, int actualPosition) {
+    if (isPagerEmpty()) {
+      composeWrap.hide();
+      context.notifyBackPressAvailabilityChanged();
+      return;
+    }
     if (!inSearchMode()) {
       composeWrap.show();
     }
@@ -1003,6 +1089,28 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     checkTabs();
     checkMenu();
     checkMargins();
+    updateVaultGestures();
+  }
+
+  private void updateVaultGestures () {
+    View.OnLongClickListener listener = v -> {
+      VaultManager vault = tdlib.vault();
+      if (!vault.settings().isUnlockLongTitleEnabled() || !vault.isVaultEnabled()) {
+        return false;
+      }
+      VaultUi.openVault(this, tdlib, () -> navigateTo(new HiddenChatsController(this.context, tdlib)));
+      return true;
+    };
+    if (headerView != null) {
+      headerView.setTitleLongClickListener(listener);
+    }
+    if (headerCell != null) {
+      headerCell.getView().setOnLongClickListener(listener);
+      ViewPagerTopView topView = headerCell.getTopView();
+      if (topView != null) {
+        topView.setOnLongClickListener(listener);
+      }
+    }
   }
 
   private void checkMargins () {
@@ -1050,6 +1158,9 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       int menuWidth = Screen.dp(44f);
       if (Passcode.instance().isEnabled()) {
         menuWidth += Screen.dp(48f);
+      }
+      if (tdlib.vault().isVaultEnabled()) {
+        menuWidth += Screen.dp(49f);
       }
       if (Lang.rtl()) {
         paddingLeft = menuWidth;
@@ -1122,6 +1233,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   @Override
   public void destroy () {
     super.destroy();
+    tdlib.vault().removeListener(vaultListener);
     tdlib.listeners().removeOptionListener(this);
     context().appUpdater().removeListener(this);
     tdlib.context().global().removeCountersListener(this);
@@ -1298,6 +1410,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   @Override
   public void onFocus () {
     super.onFocus();
+    updateVaultGestures();
     // FIXME check tdlib.isUnauthorized()
     tdlib.context().changePreferredAccountId(tdlib.id(), TdlibManager.SWITCH_REASON_NAVIGATION);
     if (UI.TEST_MODE == UI.TEST_MODE_USER) {
@@ -1506,12 +1619,26 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     return false;
   }
 
+  private boolean isHideAllTabEnabled () {
+    return tdlib.vault().settings().isHideAllTabEnabled();
+  }
+
+  private boolean isPagerEmpty () {
+    return isHideAllTabEnabled() && pagerChatLists.isEmpty();
+  }
+
   @Override
   protected int getPagerItemCount () {
+    if (isPagerEmpty()) {
+      return 1;
+    }
     return hasFolders() ? pagerChatLists.size() : 2;
   }
 
   protected long getPagerItemId (int position) {
+    if (isPagerEmpty()) {
+      return EMPTY_PAGER_ITEM_ID;
+    }
     if (hasFolders()) {
       return getPagerItemId(pagerChatLists.get(position));
     }
@@ -1778,7 +1905,9 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   protected ViewController<?> onCreatePagerItemForPosition (Context context, final int position) {
     final ViewController<?> c;
     long pagerItemId = getPagerItemId(position);
-    if (pagerItemId == MAIN_PAGER_ITEM_ID) {
+    if (pagerItemId == EMPTY_PAGER_ITEM_ID) {
+      c = new EmptyChatsController(this.context, tdlib);
+    } else if (pagerItemId == MAIN_PAGER_ITEM_ID) {
       TdApi.ChatList chatList = this.menuNeedArchive ? ChatPosition.CHAT_LIST_ARCHIVE : ChatPosition.CHAT_LIST_MAIN;
       c = newChatsController(chatList, getSelectedFilter(MAIN_PAGER_ITEM_ID));
     } else if (hasFolders()) {
@@ -1805,8 +1934,13 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     return Settings.instance().chatFoldersEnabled() && !pagerChatLists.isEmpty();
   }
 
+  private List<ViewPagerTopView.Item> emptySectionItems;
+
   @Override
   protected CharSequence[] getPagerSections () {
+    if (isPagerEmpty()) {
+      return new CharSequence[] { "" };
+    }
     if (hasFolders()) {
       throw new UnsupportedOperationException();
     }
@@ -1879,6 +2013,12 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
 
   @Override
   protected List<ViewPagerTopView.Item> getPagerSectionItems () {
+    if (isPagerEmpty()) {
+      if (emptySectionItems == null) {
+        emptySectionItems = Collections.singletonList(new ViewPagerTopView.Item(""));
+      }
+      return emptySectionItems;
+    }
     return hasFolders() ? pagerSections : getDefaultSectionItems();
   }
 
@@ -1893,6 +2033,8 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   public void fillMenuItems (int id, HeaderView header, LinearLayout menu) {
     if (id == R.id.menu_main) {
       header.addLockButton(menu);
+      vaultButton = header.addButton(menu, R.id.menu_btn_vault, R.drawable.baseline_lock_24, 49f, this, getHeaderIconColorId());
+      updateVaultButton();
       header.addSearchButton(menu, this);
     } else if (id == R.id.menu_clear) {
       header.addClearButton(menu, getSearchHeaderIconColorId(), getSearchBackButtonResource());
@@ -1903,7 +2045,9 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
 
   @Override
   public void onMenuItemPressed (int id, View view) {
-    if (id == R.id.menu_btn_search) {
+    if (id == R.id.menu_btn_vault) {
+      VaultUi.openVault(this, tdlib, () -> navigateTo(new HiddenChatsController(this.context, tdlib)));
+    } else if (id == R.id.menu_btn_search) {
       tdlib.checkDeadlocks(() -> runOnUiThreadOptional(() -> {
         if (isFocused()) {
           openSearchMode();
@@ -2951,6 +3095,14 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       sections = Collections.emptyList();
       chatLists = Collections.emptyList();
     }
+    if (isHideAllTabEnabled()) {
+      for (int i = chatLists.size() - 1; i >= 0; i--) {
+        if (TD.isChatListMain(chatLists.get(i))) {
+          chatLists.remove(i);
+          sections.remove(i);
+        }
+      }
+    }
     if (chatLists.size() > 1 || (!chatLists.isEmpty() && !TD.isChatListMain(chatLists.get(0)))) {
       this.pagerSections = sections;
       this.pagerChatLists = chatLists;
@@ -2971,6 +3123,9 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     notifyPagerItemPositionsChanged();
     ViewPager pager = getViewPager();
     if (pager != null) {
+      if (pager.getCurrentItem() >= getPagerItemCount()) {
+        setCurrentPagerPosition(0, false);
+      }
       onPageSelected(pager.getCurrentItem());
     }
     if (oldHasFolders != hasFolders() && pagerWrap != null) {

@@ -68,6 +68,7 @@
   <item type="id" name="menu_btn_view" />
   <item type="id" name="menu_btn_more" />
   <item type="id" name="menu_btn_lock" />
+  <item type="id" name="menu_btn_vault" />
   <item type="id" name="menu_btn_search" />
   <item type="id" name="menu_btn_clear" />
   <item type="id" name="menu_btn_stopwatch" />
@@ -1464,4 +1465,34 @@
   <item type="id" name="btn_playback_speed_1_2" />
   <item type="id" name="btn_playback_speed_1_5" />
   <item type="id" name="btn_playback_speed_2_0" />
+
+  <!-- Tele Messenger: Hidden Chats / Vault -->
+  <item type="id" name="controller_hiddenChatsSettings" />
+  <item type="id" name="controller_hiddenChats" />
+  <item type="id" name="controller_vaultPin" />
+  <item type="id" name="controller_emptyChats" />
+  <item type="id" name="btn_hiddenChats" />
+  <item type="id" name="btn_vaultOpenVault" />
+  <item type="id" name="btn_vaultEnabled" />
+  <item type="id" name="btn_vaultChangePin" />
+  <item type="id" name="btn_vaultBiometric" />
+  <item type="id" name="btn_vaultUnlockLongTitle" />
+  <item type="id" name="btn_vaultUnlockSearchPin" />
+  <item type="id" name="btn_vaultAutoLock" />
+  <item type="id" name="btn_vaultNotifyMode" />
+  <item type="id" name="btn_vaultHideAllTab" />
+  <item type="id" name="btn_vaultScreenshotProtect" />
+  <item type="id" name="btn_vaultReset" />
+  <item type="id" name="btn_vaultAutoLockInstant" />
+  <item type="id" name="btn_vaultAutoLock1Min" />
+  <item type="id" name="btn_vaultAutoLock5Min" />
+  <item type="id" name="btn_vaultAutoLock15Min" />
+  <item type="id" name="btn_vaultNotifySilent" />
+  <item type="id" name="btn_vaultNotifyDisguised" />
+  <item type="id" name="btn_vaultNotifyNormal" />
+  <item type="id" name="btn_hideChat" />
+  <item type="id" name="btn_unhideChat" />
+  <item type="id" name="more_btn_hideChats" />
+  <item type="id" name="btn_vaultPinDone" />
+  <item type="id" name="btn_vaultPinForgot" />
 </resources>

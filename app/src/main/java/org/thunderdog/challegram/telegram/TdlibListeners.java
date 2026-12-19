@@ -411,13 +411,17 @@ public class TdlibListeners {
   }
 
   @AnyThread
-  public void subscribeToChatListUpdates (@NonNull TdApi.ChatList chatList, ChatListListener listener) {
-    chatListListeners.add(TD.makeChatListKey(chatList), listener);
+  public void subscribeToChatListUpdates (@NonNull TdlibChatList chatList, ChatListListener listener) {
+    chatListListeners.add(chatListListenerKey(chatList), listener);
   }
 
   @AnyThread
-  public void unsubscribeFromChatListUpdates (@NonNull TdApi.ChatList chatList, ChatListListener listener) {
-    chatListListeners.remove(TD.makeChatListKey(chatList), listener);
+  public void unsubscribeFromChatListUpdates (@NonNull TdlibChatList chatList, ChatListListener listener) {
+    chatListListeners.remove(chatListListenerKey(chatList), listener);
+  }
+
+  private static String chatListListenerKey (@NonNull TdlibChatList chatList) {
+    return chatList.isVaultList() ? "__tele_messenger_vault" : TD.makeChatListKey(chatList.chatList());
   }
 
   @AnyThread
@@ -605,7 +609,7 @@ public class TdlibListeners {
 
   private void runChatListUpdate (TdlibChatList chatList, RunnableData<ChatListListener> act) {
     runUpdate(act,
-      chatListListeners.iterator(TD.makeChatListKey(chatList.chatList()))
+      chatListListeners.iterator(chatListListenerKey(chatList))
     );
   }
 

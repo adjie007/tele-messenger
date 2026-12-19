@@ -81,6 +81,7 @@ public final class TdlibChatList implements Comparator<TdlibChatList.Entry> {
 
   private final Tdlib tdlib;
   private final TdApi.ChatList chatList;
+  private final boolean hiddenOnly;
   private final ArrayList<Entry> list = new ArrayList<>();
   private final List<RunnableBool> onLoadMore = new ArrayList<>();
   private final List<RunnableData<TdApi.Chat>> perChatCallbacks = new ArrayList<>();
@@ -90,9 +91,21 @@ public final class TdlibChatList implements Comparator<TdlibChatList.Entry> {
   private final RuntimeException origin;
 
   TdlibChatList (Tdlib tdlib, TdApi.ChatList chatList) {
+    this(tdlib, chatList, false);
+  }
+
+  TdlibChatList (Tdlib tdlib, TdApi.ChatList chatList, boolean hiddenOnly) {
     this.tdlib = tdlib;
     this.chatList = chatList;
+    this.hiddenOnly = hiddenOnly;
+    if (hiddenOnly) {
+      this.state = State.END_REACHED;
+    }
     this.origin = Log.generateException();
+  }
+
+  public boolean isVaultList () {
+    return hiddenOnly;
   }
 
   public RuntimeException origin () {
@@ -113,14 +126,14 @@ public final class TdlibChatList implements Comparator<TdlibChatList.Entry> {
 
   public void subscribeToUpdates (ChatListListener listener) {
     synchronized (subscribedListeners) {
-      tdlib.listeners().subscribeToChatListUpdates(chatList, listener);
+      tdlib.listeners().subscribeToChatListUpdates(this, listener);
       subscribedListeners.add(listener);
     }
   }
 
   public void unsubscribeFromUpdates (ChatListListener listener) {
     synchronized (subscribedListeners) {
-      tdlib.listeners().unsubscribeFromChatListUpdates(chatList, listener);
+      tdlib.listeners().unsubscribeFromChatListUpdates(this, listener);
       subscribedListeners.remove(listener);
     }
   }
@@ -144,6 +157,9 @@ public final class TdlibChatList implements Comparator<TdlibChatList.Entry> {
   }
 
   public int totalCount () {
+    if (hiddenOnly) {
+      return count(null);
+    }
     return Math.max(tdlib.getTotalChatsCount(chatList), count(null));
   }
 
@@ -318,6 +334,13 @@ public final class TdlibChatList implements Comparator<TdlibChatList.Entry> {
       tdlib.runOnTdlibThread(() -> loadMoreImpl(limit, after));
       return;
     }
+    if (hiddenOnly) {
+      setState(State.END_REACHED);
+      if (after != null) {
+        after.runWithBool(false);
+      }
+      return;
+    }
     if (state == State.END_REACHED) {
       if (after != null) {
         after.runWithBool(false);
@@ -397,8 +420,41 @@ public final class TdlibChatList implements Comparator<TdlibChatList.Entry> {
 
   // Updates handling
 
+  private boolean isEntryVisible (TdApi.Chat chat) {
+    if (hiddenOnly) {
+      return tdlib.vault().isHidden(chat.id);
+    }
+    return !tdlib.vault().isHidden(chat.id);
+  }
+
+  private @Nullable TdApi.ChatPosition findVaultPosition (TdApi.Chat chat) {
+    if (chat.positions == null) {
+      return null;
+    }
+    TdApi.ChatPosition best = null;
+    for (TdApi.ChatPosition position : chat.positions) {
+      if (position == null || position.order == 0) {
+        continue;
+      }
+      if (best == null) {
+        best = position;
+      }
+    }
+    return best;
+  }
+
   @TdlibThread
   void onUpdateNewChat (TdApi.Chat chat) {
+    if (!isEntryVisible(chat)) {
+      return;
+    }
+    if (hiddenOnly) {
+      TdApi.ChatPosition position = findVaultPosition(chat);
+      if (position != null) {
+        addChatToList(new Entry(chat, chatList(), position), new Tdlib.ChatChange(position, 0));
+      }
+      return;
+    }
     if (chat.positions != null) {
       TdApi.ChatPosition position = ChatPosition.findPosition(chat, chatList());
       if (position != null && position.order != 0) {
@@ -408,9 +464,84 @@ public final class TdlibChatList implements Comparator<TdlibChatList.Entry> {
   }
 
   @TdlibThread
+  void refreshVaultEntry (TdApi.Chat chat) {
+    if (!hiddenOnly || chat == null || !tdlib.vault().isHidden(chat.id)) {
+      return;
+    }
+    int prevIndex = indexOfEntry(chat.id);
+    if (prevIndex != -1) {
+      Entry oldEntry;
+      synchronized (list) {
+        oldEntry = list.get(prevIndex);
+      }
+      removeChatFromList(prevIndex, new Tdlib.ChatChange(oldEntry.effectivePosition, Tdlib.ChatChange.ORDER));
+    }
+    TdApi.ChatPosition position = findVaultPosition(chat);
+    if (position != null) {
+      addChatToList(new Entry(chat, chatList(), position), new Tdlib.ChatChange(position, Tdlib.ChatChange.ALL));
+    }
+  }
+
+  @TdlibThread
+  void onVaultHiddenStateChanged (TdApi.Chat chat, boolean hidden) {
+    if (chat == null || chat.id == 0) {
+      return;
+    }
+    if (hiddenOnly) {
+      int prevIndex = indexOfEntry(chat.id);
+      if (hidden) {
+        if (prevIndex == -1) {
+          TdApi.ChatPosition position = findVaultPosition(chat);
+          if (position != null) {
+            addChatToList(new Entry(chat, chatList(), position), new Tdlib.ChatChange(position, Tdlib.ChatChange.ALL));
+          }
+        }
+      } else if (prevIndex != -1) {
+        Entry oldEntry;
+        synchronized (list) {
+          oldEntry = list.get(prevIndex);
+        }
+        removeChatFromList(prevIndex, new Tdlib.ChatChange(new TdApi.ChatPosition(chatList, 0, false, null), Tdlib.ChatChange.ORDER));
+      }
+      return;
+    }
+    int prevIndex = indexOfEntry(chat.id);
+    if (hidden) {
+      if (prevIndex != -1) {
+        removeChatFromList(prevIndex, new Tdlib.ChatChange(
+          new TdApi.ChatPosition(chatList, 0, false, null),
+          Tdlib.ChatChange.ORDER
+        ));
+      }
+    } else if (prevIndex == -1) {
+      TdApi.ChatPosition position = ChatPosition.findPosition(chat, chatList);
+      if (position != null && position.order != 0) {
+        addChatToList(new Entry(chat, chatList(), position), new Tdlib.ChatChange(position, Tdlib.ChatChange.ALL));
+      }
+    }
+  }
+
+  @TdlibThread
   void onUpdateChatPosition (TdApi.Chat chat, Tdlib.ChatChange changeInfo) {
     TdApi.ChatPosition position = changeInfo.position;
+    if (hiddenOnly) {
+      if (!tdlib.vault().isHidden(chat.id)) {
+        int prevIndex = indexOfEntry(chat.id);
+        if (prevIndex != -1) {
+          removeChatFromList(prevIndex, changeInfo);
+        }
+        return;
+      }
+      refreshVaultEntry(chat);
+      return;
+    }
     int prevIndex = indexOfEntry(chat.id);
+    if (!isEntryVisible(chat)) {
+      if (prevIndex != -1) {
+        removeChatFromList(prevIndex, changeInfo);
+      }
+      return;
+    }
     if (prevIndex == -1) {
       if (position.order != 0) {
         addChatToList(new Entry(chat, chatList(), position), changeInfo);

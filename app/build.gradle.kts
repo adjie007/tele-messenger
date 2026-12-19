@@ -803,7 +803,7 @@ android {
 
   androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
-      if (!config.isExperimentalBuild) {
+      if (!config.isExperimentalBuild && hasFirebaseMessaging) {
         variant.lifecycleTasks.registerPreBuild(validateApiTokens)
       }
       variant.sources.res?.addGeneratedSourceDirectory(
@@ -1342,7 +1342,7 @@ dependencies {
   }
 }
 
-if (!config.isExperimentalBuild) {
+if (!config.isExperimentalBuild && hasFirebaseMessaging) {
   if (customGoogleServices == null) {
     apply(plugin = libs.plugins.google.services.get().pluginId)
   }

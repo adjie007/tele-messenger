@@ -63,6 +63,8 @@ import org.thunderdog.challegram.tool.Strings;
 import org.thunderdog.challegram.unsorted.AppContext;
 import org.thunderdog.challegram.unsorted.Passcode;
 import org.thunderdog.challegram.unsorted.Settings;
+import org.thunderdog.challegram.vault.VaultSettings;
+import org.thunderdog.challegram.vault.VaultUi;
 import org.thunderdog.challegram.util.text.Letters;
 
 import java.io.File;
@@ -279,6 +281,26 @@ public class TdlibNotificationStyle implements TdlibNotificationStyleDelegate, F
         return DISPLAY_STATE_FAIL;
       }
     }*/
+
+    if (tdlib.vault().isHidden(chatId)) {
+      int vaultNotifyMode = tdlib.vault().settings().getNotifyMode();
+      if (vaultNotifyMode == VaultSettings.NOTIFY_SILENT) {
+        manager.cancel(helper.tag(category), notificationId);
+        return DISPLAY_STATE_HIDDEN;
+      }
+      if (vaultNotifyMode == VaultSettings.NOTIFY_DISGUISED) {
+        String disguiseChannelId = null;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+          try {
+            Object channelObj = tdlib.notifications().getSystemChannel(tdlib.notifications().scope(chatId), 0);
+            if (channelObj instanceof android.app.NotificationChannel) {
+              disguiseChannelId = ((android.app.NotificationChannel) channelObj).getId();
+            }
+          } catch (Throwable ignored) { }
+        }
+        return displayDisguisedNotification(manager, context, helper, group, notificationId, disguiseChannelId, category);
+      }
+    }
 
     String channelId;
     String rShortcutId = null;
@@ -800,6 +822,9 @@ public class TdlibNotificationStyle implements TdlibNotificationStyleDelegate, F
     @Nullable String channelId,
     Bitmap icon
   ) {
+    if (tdlib.vault().isHidden(chatId)) {
+      return null;
+    }
     long localChatId = tdlib.settings().getLocalChatId(chatId);
     String localKey = TdlibNotificationUtils.findShortcutId(tdlib.id(), localChatId, channelId);
     if (!TdlibNotificationUtils.canPost(context, channelId, localKey) ||
@@ -886,6 +911,43 @@ public class TdlibNotificationStyle implements TdlibNotificationStyleDelegate, F
         Log.e("Unable to display common notification", t);
         tdlib.settings().trackNotificationProblem(t, true, 0);
       }
+    }
+  }
+
+  private int displayDisguisedNotification (NotificationManagerCompat manager, Context context, TdlibNotificationHelper helper, TdlibNotificationGroup group, int notificationId, @Nullable String channelId, int category) {
+    if (!tdlib.account().allowNotifications()) {
+      manager.cancel(helper.tag(category), notificationId);
+      return DISPLAY_STATE_POSTPONED;
+    }
+    try {
+      NotificationCompat.Builder b = new NotificationCompat.Builder(context, channelId);
+      b.setSmallIcon(smallIcon(helper, group.notifications()));
+      CharSequence text = Lang.getString(R.string.VaultNewMessage);
+      b.setContentTitle(text);
+      b.setContentText(text);
+      b.setTicker(text);
+      b.setAutoCancel(true);
+      b.setShowWhen(true);
+      b.setWhen(System.currentTimeMillis());
+      b.setCategory(NotificationCompat.CATEGORY_MESSAGE);
+      b.setVisibility(NotificationCompat.VISIBILITY_PRIVATE);
+      b.setGroup(makeGroupKey(tdlib, category));
+      Intent intent = new Intent(context, org.thunderdog.challegram.MainActivity.class);
+      intent.setAction("org.thunderdog.challegram.action.OPEN_VAULT");
+      intent.putExtra(VaultUi.EXTRA_OPEN_VAULT, true);
+      intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+      intent.putExtra("account_id", tdlib.id());
+      PendingIntent contentIntent = PendingIntent.getActivity(
+        context, notificationId, intent,
+        Intents.mutabilityFlags(true) | PendingIntent.FLAG_UPDATE_CURRENT
+      );
+      b.setContentIntent(contentIntent);
+      Notification notification = b.build();
+      manager.notify(helper.tag(category), notificationId, notification);
+      return DISPLAY_STATE_OK;
+    } catch (Throwable t) {
+      Log.e("Unable to display disguised vault notification", t);
+      return DISPLAY_STATE_FAIL;
     }
   }
 

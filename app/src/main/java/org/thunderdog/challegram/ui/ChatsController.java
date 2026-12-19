@@ -102,6 +102,7 @@ import org.thunderdog.challegram.tool.Strings;
 import org.thunderdog.challegram.tool.UI;
 import org.thunderdog.challegram.tool.Views;
 import org.thunderdog.challegram.unsorted.Settings;
+import org.thunderdog.challegram.vault.VaultUi;
 import org.thunderdog.challegram.unsorted.Test;
 import org.thunderdog.challegram.util.Poller;
 import org.thunderdog.challegram.util.RateLimiter;
@@ -178,6 +179,10 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
 
   public ChatsController (Context context, Tdlib tdlib) {
     super(context, tdlib);
+  }
+
+  protected boolean isVaultMode () {
+    return false;
   }
 
   private MainController parentController;
@@ -462,7 +467,7 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
 
   public TdlibChatListSlice list () {
     if (list == null) {
-      this.list = tdlib.chatList(chatList()).slice(filter);
+      this.list = isVaultMode() ? tdlib.vaultChatList().slice(filter) : tdlib.chatList(chatList()).slice(filter);
     }
     return list;
   }
@@ -602,7 +607,7 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
 
     checkDisplayProgress();
 
-    if (!isBaseController()) {
+    if (!isBaseController() && !isVaultMode()) {
       generateChatSearchView(contentView);
     }
 
@@ -1000,6 +1005,9 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
   }
 
   private String getHeaderText () {
+    if (isVaultMode()) {
+      return Lang.getString(R.string.VaultTitle);
+    }
     return Lang.getString(getHeaderResource());
   }
 
@@ -1136,7 +1144,7 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
   }
 
   private boolean isBaseController () {
-    return pickerDelegate == null && ((getArguments() != null && getArguments().isBaseController) || TD.isChatListMain(chatList())); // FIXME replace with indexInStack() == 0
+    return !isVaultMode() && pickerDelegate == null && ((getArguments() != null && getArguments().isBaseController) || TD.isChatListMain(chatList())); // FIXME replace with indexInStack() == 0
   }
 
   @Override
@@ -1338,6 +1346,10 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
         strings.append(R.string.SelectMore);
         icons.append(R.drawable.baseline_playlist_add_check_24);
       }
+
+      ids.append(R.id.more_btn_hideChats);
+      strings.append(R.string.VaultHideChat);
+      icons.append(R.drawable.baseline_lock_24);
 
       if (canArchive + canUnarchive > 0) {
         ids.append(canUnarchive > 0 ? R.id.more_btn_unarchive : R.id.more_btn_archive);
@@ -1704,6 +1716,10 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
     if (id == R.id.more_btn_addToFolder) {
       long[] selectedChatIds = ArrayUtils.keys(selectedChats);
       tdlib.ui().showAddChatsToFolderOptions(this, selectedChatIds, this::onSelectionActionComplete);
+      // break;
+    } else if (id == R.id.more_btn_hideChats) {
+      long[] selectedChatIds = ArrayUtils.keys(selectedChats);
+      VaultUi.hideChats(this, tdlib, selectedChatIds, this::onSelectionActionComplete);
       // break;
     } else if (id == R.id.more_btn_removeFromFolder) {
       TdApi.ChatList chatList = chatList();
@@ -2104,6 +2120,12 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
     if (v.getId() == R.id.chat) {
       final TGChat chat = ((ChatView) v).getChat();
       if (chat != null) {
+        if (isVaultMode()) {
+          if (!chat.isArchive()) {
+            onClick(chat.getChat());
+          }
+          return;
+        }
         if (isChatSelected(chat) || getSelectedChatCount() > 0) {
           selectUnselectChat(chat, true);
           return;
@@ -2176,6 +2198,21 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
   public ForceTouchView.ActionListener onCreateActions (View v, ForceTouchView.ForceTouchContext context, IntList ids, IntList icons, StringList strings, ViewController<?> target) {
     TGChat chat = v instanceof ChatView ? ((ChatView) v).getChat() : null;
 
+    if (isVaultMode() && chat != null) {
+      ids.append(R.id.btn_unhideChat);
+      icons.append(R.drawable.baseline_visibility_24);
+      strings.append(R.string.VaultUnhideChat);
+      final long chatId = chat.getChatId();
+      return new ForceTouchView.ActionListener() {
+        @Override
+        public void onForceTouchAction (ForceTouchView.ForceTouchContext context, int actionId, Object arg) {
+          if (actionId == R.id.btn_unhideChat) {
+            VaultUi.unhideChat(tdlib, chatId);
+          }
+        }
+      };
+    }
+
     if (chat != null && chat.isArchive()) {
       if (tdlib.hasUnreadChats(ChatPosition.CHAT_LIST_ARCHIVE)) {
         ids.append(R.id.btn_markChatAsRead);
@@ -2242,6 +2279,21 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
     if (v.getId() == R.id.chat) {
       TGChat chat = ((ChatView) v).getChat();
       if (chat != null) {
+        if (isVaultMode()) {
+          final long chatId = chat.getChatId();
+          showOptions(Lang.getString(R.string.VaultTitle),
+            new int[] { R.id.btn_unhideChat, R.id.btn_cancel },
+            new String[] { Lang.getString(R.string.VaultUnhideChat), Lang.getString(R.string.Cancel) },
+            new int[] { OptionColor.NORMAL, OptionColor.NORMAL },
+            new int[] { R.drawable.baseline_visibility_24, R.drawable.baseline_cancel_24 },
+            (itemView, id) -> {
+              if (id == R.id.btn_unhideChat) {
+                VaultUi.unhideChat(tdlib, chatId);
+              }
+              return true;
+            });
+          return true;
+        }
         if (chat.isArchive()) {
           if (getSelectedChatCount() == 0) {
             tdlib.ui().showArchiveOptions(this, tdlib.chatList(ChatPosition.CHAT_LIST_ARCHIVE));

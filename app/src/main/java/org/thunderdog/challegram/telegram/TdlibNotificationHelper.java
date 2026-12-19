@@ -31,6 +31,7 @@ import org.thunderdog.challegram.tool.UI;
 import org.thunderdog.challegram.unsorted.AppContext;
 import org.thunderdog.challegram.unsorted.Passcode;
 import org.thunderdog.challegram.unsorted.Settings;
+import org.thunderdog.challegram.vault.VaultSettings;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -364,6 +365,22 @@ public class TdlibNotificationHelper implements Iterable<TdlibNotificationGroup>
     return group != null && !group.isEmpty() && !group.isHidden() ? group : null;
   }
 
+  private boolean isSilentHiddenGroup (@Nullable TdlibNotificationGroup group) {
+    if (group == null) {
+      return false;
+    }
+    long chatId = group.getChatId();
+    return chatId != 0 && tdlib.vault().isHidden(chatId) && tdlib.vault().settings().getNotifyMode() == VaultSettings.NOTIFY_SILENT;
+  }
+
+  private boolean isFilteredNotificationGroup (@Nullable TdlibNotificationGroup group) {
+    if (group == null) {
+      return false;
+    }
+    long chatId = group.getChatId();
+    return chatId != 0 && tdlib.vault().isHidden(chatId) && tdlib.vault().settings().getNotifyMode() != VaultSettings.NOTIFY_NORMAL;
+  }
+
   @RequiresApi(Build.VERSION_CODES.O)
   public String findCommonChannelId (int category) throws TdlibNotificationChannelGroup.ChannelCreationFailureException {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -427,7 +444,7 @@ public class TdlibNotificationHelper implements Iterable<TdlibNotificationGroup>
   public int getTotalCount (int category) {
     int totalCount = 0;
     for (TdlibNotificationGroup group : groups.values()) {
-      if (group.matchesCategory(category))
+      if (group.matchesCategory(category) && !isFilteredNotificationGroup(group))
         totalCount += group.getTotalCount();
     }
     return totalCount;
@@ -435,7 +452,7 @@ public class TdlibNotificationHelper implements Iterable<TdlibNotificationGroup>
 
   public boolean hasVisibleNotifications (int category) {
     for (TdlibNotificationGroup group : this) {
-      if (group.matchesCategory(category))
+      if (group.matchesCategory(category) && !isFilteredNotificationGroup(group))
         return true;
     }
     return false;
@@ -445,7 +462,7 @@ public class TdlibNotificationHelper implements Iterable<TdlibNotificationGroup>
     List<TdlibNotification> notifications = new ArrayList<>(this.notifications.size());
     for (TdlibNotification notification : this.notifications) {
       TdlibNotificationGroup group = notification.group();
-      if (group.matchesCategory(category) && !group.isHidden() && !notification.isHidden()) {
+      if (group.matchesCategory(category) && !group.isHidden() && !notification.isHidden() && !isFilteredNotificationGroup(group)) {
         notifications.add(notification);
       }
     }
@@ -455,7 +472,7 @@ public class TdlibNotificationHelper implements Iterable<TdlibNotificationGroup>
   public int calculateMessageCount (int category) {
     int totalCount = 0;
     for (TdlibNotificationGroup group : groups.values()) {
-      if (group.matchesCategory(category))
+      if (group.matchesCategory(category) && !isFilteredNotificationGroup(group))
         totalCount += group.visualSize();
     }
     return totalCount;
@@ -464,7 +481,7 @@ public class TdlibNotificationHelper implements Iterable<TdlibNotificationGroup>
   public int calculateChatsCount (int category) {
     Set<Long> chatIds = new HashSet<>(groups.size());
     for (TdlibNotificationGroup group : groups.values()) {
-      if (group.matchesCategory(category))
+      if (group.matchesCategory(category) && !isFilteredNotificationGroup(group))
         chatIds.add(group.getChatId());
     }
     return chatIds.size();

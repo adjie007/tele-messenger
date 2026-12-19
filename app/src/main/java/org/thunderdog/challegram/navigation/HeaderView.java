@@ -1360,6 +1360,15 @@ public class HeaderView extends FrameLayoutFix implements View.OnClickListener, 
     }
   }
 
+  public void setTitleLongClickListener (View.OnLongClickListener listener) {
+    if (textTitle != null) {
+      textTitle.setOnLongClickListener(listener);
+    }
+    if (title != null && title != textTitle) {
+      title.setOnLongClickListener(listener);
+    }
+  }
+
   public void updateTextTitle (int id, CharSequence newTitle) {
     if (textTitle != null && textTitle.getId() == id) {
       Views.setMediumText(textTitle, newTitle);

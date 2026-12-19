@@ -99,6 +99,8 @@ import org.thunderdog.challegram.ui.SettingsThemeController;
 import org.thunderdog.challegram.ui.WaitForPremiumController;
 import org.thunderdog.challegram.unsorted.Passcode;
 import org.thunderdog.challegram.unsorted.Settings;
+import org.thunderdog.challegram.vault.HiddenChatsController;
+import org.thunderdog.challegram.vault.VaultUi;
 import org.thunderdog.challegram.util.Crash;
 import org.thunderdog.challegram.widget.GearView;
 import org.thunderdog.challegram.widget.NoScrollTextView;
@@ -906,6 +908,42 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
         }
       });
       return false;
+    }
+
+    if (intent != null && intent.getBooleanExtra(VaultUi.EXTRA_OPEN_VAULT, false)) {
+      int accountId = intent.getIntExtra("account_id", TdlibAccount.NO_ID);
+      final Tdlib tdlib = accountId != TdlibAccount.NO_ID && TdlibManager.instance().hasAccount(accountId)
+        ? TdlibManager.instanceForAccountId(accountId).account(accountId).tdlib()
+        : currentTdlib();
+      if (navigation.isEmpty()) {
+        initMainController(null, null, null);
+      }
+      tdlib.awaitInitialization(() -> {
+        tdlib.incrementUiReferenceCount();
+        handler.post(() -> {
+          try {
+            if (!isFinishing()) {
+              ViewController<?> context = navigation.getCurrentStackItem();
+              if (context == null) {
+                openMainController(tdlib.id());
+                context = navigation.getCurrentStackItem();
+              }
+              if (context != null) {
+                final ViewController<?> parent = context;
+                VaultUi.openVault(parent, tdlib, () -> {
+                  ViewController<?> current = navigation.getCurrentStackItem();
+                  if (current != null) {
+                    current.navigateTo(new HiddenChatsController(MainActivity.this, tdlib));
+                  }
+                });
+              }
+            }
+          } finally {
+            tdlib.decrementUiReferenceCount();
+          }
+        });
+      });
+      return true;
     }
 
     if (action.startsWith(Intents.ACTION_CALL_BACK)) {

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tele Messenger: ikon monokrom Android 13+ (bubble chat dengan huruf T dipotong) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M42,28 H66 A14,14 0 0 1 80,42 V58 A14,14 0 0 1 66,72 H48 L35,82 L37,71 A14,14 0 0 1 28,58 V42 A14,14 0 0 1 42,28 Z M43,35 H65 A3,3 0 0 1 68,38 V40 A3,3 0 0 1 65,43 H58 V62 A3,3 0 0 1 55,65 H53 A3,3 0 0 1 50,62 V43 H43 A3,3 0 0 1 40,40 V38 A3,3 0 0 1 43,35 Z" />
+</vector>

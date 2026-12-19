@@ -50,7 +50,15 @@ import org.thunderdog.challegram.tool.UI;
 import org.thunderdog.challegram.unsorted.AppContext;
 import org.thunderdog.challegram.unsorted.Settings;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 
@@ -92,13 +100,15 @@ public class AppUpdater implements
   @IntDef({
     FlowType.NONE,
     FlowType.TELEGRAM_CHANNEL,
-    FlowType.GOOGLE_PLAY
+    FlowType.GOOGLE_PLAY,
+    FlowType.GITHUB
   })
   public @interface FlowType {
     int
       NONE = 0,
       TELEGRAM_CHANNEL = 1,
-      GOOGLE_PLAY = 2;
+      GOOGLE_PLAY = 2,
+      GITHUB = 3;
   }
 
   private final BaseActivity context;
@@ -175,7 +185,9 @@ public class AppUpdater implements
 
   public void checkForUpdates () {
     if (state == State.NONE) {
-      if (preferTelegramChannelFlow()) {
+      if (GITHUB_REPO.length() > 0) {
+        checkForGithubUpdates();
+      } else if (preferTelegramChannelFlow()) {
         checkForTelegramChannelUpdates();
       } else {
         checkForGooglePlayUpdates();
@@ -214,7 +226,7 @@ public class AppUpdater implements
       final int oldState = this.state;
       this.state = state;
       for (Listener listener : listeners) {
-        listener.onAppUpdateStateChanged(state, oldState, flowType == FlowType.TELEGRAM_CHANNEL);
+        listener.onAppUpdateStateChanged(state, oldState, flowType == FlowType.TELEGRAM_CHANNEL || flowType == FlowType.GITHUB);
       }
     }
   }
@@ -497,6 +509,10 @@ public class AppUpdater implements
           updateOffered = offerTelegramChannelUpdate();
           break;
         }
+        case FlowType.GITHUB: {
+          updateOffered = offerGithubUpdate();
+          break;
+        }
       }
     }
   }
@@ -516,6 +532,10 @@ public class AppUpdater implements
       case FlowType.TELEGRAM_CHANNEL: {
         // TODO add tdlib reference & show progress
         telegramChannelTdlib.files().downloadFile(telegramChannelFile.document.document);
+        break;
+      }
+      case FlowType.GITHUB: {
+        downloadGithubUpdate();
         break;
       }
     }
@@ -547,6 +567,10 @@ public class AppUpdater implements
         setState(State.INSTALLING);
         break;
       }
+      case FlowType.GITHUB: {
+        installGithubUpdate();
+        break;
+      }
     }
   }
 
@@ -564,5 +588,219 @@ public class AppUpdater implements
 
   private void onUpdateUnavailable () {
     setState(State.NONE);
+  }
+
+  // ===== Update otomatis dari GitHub Releases (Tele Messenger) =====
+
+  /** Repo "pemilik/nama" yang rilisnya diperiksa; kosongkan untuk mematikan alur ini. */
+  private static final String GITHUB_REPO = "adjie007/tele-messenger";
+  private static final long GITHUB_CHECK_INTERVAL_MS = 30L * 60L * 1000L;
+  private static final String APK_MIME = "application/vnd.android.package-archive";
+
+  private long githubLastCheckTime;
+  private String githubApkUrl;
+  private File githubApkFile;
+
+  private static int[] parseVersion (@Nullable String raw) {
+    if (raw == null) return new int[0];
+    int start = 0;
+    while (start < raw.length() && !Character.isDigit(raw.charAt(start))) start++;
+    int end = start;
+    while (end < raw.length() && (Character.isDigit(raw.charAt(end)) || raw.charAt(end) == '.')) end++;
+    String[] parts = raw.substring(start, end).split("\\.");
+    int[] out = new int[parts.length];
+    for (int i = 0; i < parts.length; i++) {
+      try {
+        out[i] = Integer.parseInt(parts[i]);
+      } catch (NumberFormatException e) {
+        out[i] = 0;
+      }
+    }
+    return out;
+  }
+
+  private static boolean isNewerVersion (int[] remote, int[] local) {
+    for (int i = 0; i < Math.max(remote.length, local.length); i++) {
+      int r = i < remote.length ? remote[i] : 0;
+      int l = i < local.length ? local[i] : 0;
+      if (r != l) return r > l;
+    }
+    return false;
+  }
+
+  private void checkForGithubUpdates () {
+    long now = android.os.SystemClock.elapsedRealtime();
+    if (githubLastCheckTime != 0 && now - githubLastCheckTime < GITHUB_CHECK_INTERVAL_MS) {
+      return;
+    }
+    githubLastCheckTime = now;
+    setState(State.CHECKING);
+    new Thread(() -> {
+      HttpURLConnection c = null;
+      try {
+        c = (HttpURLConnection) new URL("https://api.github.com/repos/" + GITHUB_REPO + "/releases/latest").openConnection();
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(15000);
+        c.setRequestProperty("Accept", "application/vnd.github+json");
+        if (c.getResponseCode() != 200) {
+          UI.post(this::onUpdateUnavailable);
+          return;
+        }
+        StringBuilder sb = new StringBuilder();
+        try (InputStream in = c.getInputStream()) {
+          byte[] buf = new byte[8192];
+          int n;
+          while ((n = in.read(buf)) > 0) {
+            sb.append(new String(buf, 0, n, "UTF-8"));
+          }
+        }
+        JSONObject release = new JSONObject(sb.toString());
+        String tag = release.optString("tag_name", "");
+        if (!isNewerVersion(parseVersion(tag), parseVersion(BuildConfig.VERSION_NAME))) {
+          UI.post(this::onUpdateUnavailable);
+          return;
+        }
+        String abi = android.os.Build.SUPPORTED_ABIS.length > 0 ? android.os.Build.SUPPORTED_ABIS[0] : "";
+        JSONArray assets = release.optJSONArray("assets");
+        String url = null, fallback = null;
+        long size = 0, fallbackSize = 0;
+        for (int i = 0; assets != null && i < assets.length(); i++) {
+          JSONObject a = assets.getJSONObject(i);
+          String name = a.optString("name", "");
+          if (!name.endsWith(".apk")) continue;
+          if (name.contains(abi)) {
+            url = a.optString("browser_download_url", null);
+            size = a.optLong("size");
+            break;
+          } else if (fallback == null) {
+            fallback = a.optString("browser_download_url", null);
+            fallbackSize = a.optLong("size");
+          }
+        }
+        if (url == null) {
+          url = fallback;
+          size = fallbackSize;
+        }
+        if (StringUtils.isEmpty(url)) {
+          UI.post(this::onUpdateUnavailable);
+          return;
+        }
+        final String finalUrl = url;
+        final long finalSize = size;
+        final String version = tag.startsWith("v") ? tag.substring(1) : tag;
+        UI.post(() -> {
+          githubApkUrl = finalUrl;
+          githubApkFile = null;
+          onUpdateAvailable(FlowType.GITHUB, 0, finalSize, version, null, false);
+        });
+      } catch (Throwable t) {
+        Log.e("Unable to check GitHub updates", t);
+        UI.post(this::onUpdateUnavailable);
+      } finally {
+        if (c != null) c.disconnect();
+      }
+    }, "github-update-check").start();
+  }
+
+  private boolean offerGithubUpdate () {
+    switch (Settings.instance().getAutoUpdateMode()) {
+      case Settings.AUTO_UPDATE_MODE_PROMPT: {
+        ViewController<?> c = context.navigation().getCurrentStackItem();
+        if (c != null && c.isFocused()) {
+          final String displayVersion = displayVersion();
+          ViewController.Options.Builder b = new ViewController.Options.Builder()
+            .info(Lang.getMarkdownString(c,
+              !StringUtils.isEmpty(displayVersion) ? R.string.AppUpdateAvailableVersionPrompt : R.string.AppUpdateAvailablePrompt,
+              (target, argStart, argEnd, argIndex, needFakeBold) -> argIndex != 1 ? Lang.boldCreator().onCreateSpan(target, argStart, argEnd, argIndex, needFakeBold) : null,
+              Strings.buildSize(totalBytesToDownload()), displayVersion
+            ))
+            .item(new ViewController.OptionItem(R.id.btn_update, Lang.getString(R.string.DownloadUpdate), ViewController.OptionColor.BLUE, R.drawable.baseline_system_update_24));
+          b.cancelItem();
+          c.showOptions(b.build(), (optionItemView, id) -> {
+            if (id == R.id.btn_update) {
+              downloadUpdate();
+            }
+            return true;
+          });
+          return true;
+        }
+        return false;
+      }
+      case Settings.AUTO_UPDATE_MODE_ALWAYS:
+        downloadUpdate();
+        return false;
+      case Settings.AUTO_UPDATE_MODE_WIFI_ONLY: {
+        android.net.ConnectivityManager cm = (android.net.ConnectivityManager) context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE);
+        if (cm != null && !cm.isActiveNetworkMetered()) {
+          downloadUpdate();
+        }
+        return false;
+      }
+      default:
+        return false;
+    }
+  }
+
+  private void downloadGithubUpdate () {
+    final String url = githubApkUrl;
+    if (url == null) return;
+    setState(State.DOWNLOADING);
+    new Thread(() -> {
+      HttpURLConnection c = null;
+      File dir = new File(context.getCacheDir(), "updates");
+      File out = new File(dir, "tele-messenger-update.apk");
+      try {
+        dir.mkdirs();
+        c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(30000);
+        c.setInstanceFollowRedirects(true);
+        if (c.getResponseCode() != 200) {
+          throw new java.io.IOException("HTTP " + c.getResponseCode());
+        }
+        final long total = c.getContentLengthLong() > 0 ? c.getContentLengthLong() : totalBytesToDownload();
+        long done = 0, lastReport = 0;
+        try (InputStream in = c.getInputStream(); OutputStream os = new FileOutputStream(out)) {
+          byte[] buf = new byte[32 * 1024];
+          int n;
+          while ((n = in.read(buf)) > 0) {
+            os.write(buf, 0, n);
+            done += n;
+            if (done - lastReport > 256 * 1024) {
+              lastReport = done;
+              final long d = done;
+              UI.post(() -> onUpdateDownloadProgress(d, total));
+            }
+          }
+        }
+        UI.post(() -> {
+          githubApkFile = out;
+          onUpdateAvailable(FlowType.GITHUB, out.length(), out.length(), displayVersion, null, true);
+        });
+      } catch (Throwable t) {
+        Log.e("Unable to download GitHub update", t);
+        out.delete();
+        UI.post(() -> {
+          if (state == State.DOWNLOADING) {
+            setState(State.AVAILABLE);
+          }
+        });
+      } finally {
+        if (c != null) c.disconnect();
+      }
+    }, "github-update-download").start();
+  }
+
+  private void installGithubUpdate () {
+    File apk = githubApkFile;
+    if (apk == null || !apk.exists()) {
+      setState(State.NONE);
+      return;
+    }
+    if (context.hasTdlib()) {
+      UI.openFile(new TdlibContext(context, context.currentTdlib()), apk.getName(), apk, APK_MIME, 0);
+    } else {
+      Intents.openFile(context, apk, APK_MIME);
+    }
   }
 }

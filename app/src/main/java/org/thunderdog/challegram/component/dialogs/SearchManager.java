@@ -492,6 +492,15 @@ public class SearchManager {
 
   public static int parseResult (Tdlib tdlib, ListenerInterface listener, int searchFlags, ArrayList<TGFoundChat> out, final TdApi.ChatList chatList, long[] chatIds, String query, boolean areGlobal, long[] excludeChatIds) {
     List<TdApi.Chat> chats = tdlib.chats(chatIds);
+    if (tdlib.vault().hasHiddenChats()) {
+      List<TdApi.Chat> visible = new ArrayList<>(chats.size());
+      for (TdApi.Chat chat : chats) {
+        if (!tdlib.vault().isHidden(chat.id)) {
+          visible.add(chat);
+        }
+      }
+      chats = visible;
+    }
     out.ensureCapacity(chatIds.length);
     final boolean onlyWritable = (searchFlags & FLAG_ONLY_WRITABLE) != 0;
     final boolean onlyUsers = (searchFlags & FLAG_ONLY_USERS) != 0;
@@ -583,7 +592,7 @@ public class SearchManager {
             foundChats = new ArrayList<>(chatIds.length);
             final long selfUserId = tdlib.myUserId();
             final long selfChatId = ChatId.fromUserId(selfUserId);
-            if (selfChatId != 0 && !StringUtils.isEmpty(query) && state[1] == 0) {
+            if (selfChatId != 0 && !tdlib.vault().isHidden(selfChatId) && !StringUtils.isEmpty(query) && state[1] == 0) {
               state[1] = 1;
               if (foundChatIds.indexOf(selfChatId) == -1) {
                 String savedMessagesStr = Lang.lowercase(Lang.getString(R.string.SavedMessages));
@@ -617,6 +626,12 @@ public class SearchManager {
             ArrayList<TdApi.User> users = tdlib.cache().users(userIds);
             foundChats = new ArrayList<>(userIds.length);
             for (TdApi.User user : users) {
+              if (user != null) {
+                long userChatId = ChatId.fromUserId(user.id);
+                if (tdlib.vault().isHidden(userChatId)) {
+                  continue;
+                }
+              }
               if (user != null && foundChatIds.indexOf(ChatId.fromUserId(user.id)) == -1) {
                 foundChats.add(new TGFoundChat(tdlib, user, query, false));
               }
@@ -737,6 +752,9 @@ public class SearchManager {
   private ArrayList<TGFoundChat> awaitingFoundChats = new ArrayList<>();
 
   public void addRecentlyFoundChat (TGFoundChat chat) {
+    if (chat != null && tdlib.vault().isHidden(chat.getId())) {
+      return;
+    }
     addRecentlyFoundChat(chat, true);
   }
 
@@ -1011,7 +1029,7 @@ public class SearchManager {
             for (TdApi.Message message : foundMessages.messages) {
               if (chat == null || chat.id != message.chatId)
                 chat = tdlib.chat(message.chatId);
-              if (listener.filterMessageSearchResultSource(chat)) {
+              if (!tdlib.vault().isHidden(message.chatId) && listener.filterMessageSearchResultSource(chat)) {
                 foundMessageList.add(new TGFoundMessage(tdlib, chatList, chat, message, query));
               }
             }

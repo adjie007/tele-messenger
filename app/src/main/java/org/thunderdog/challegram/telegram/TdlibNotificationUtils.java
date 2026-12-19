@@ -620,6 +620,24 @@ public class TdlibNotificationUtils {
   }
 
   @RequiresApi(Build.VERSION_CODES.R)
+  public static void removeChatShortcut (Tdlib tdlib, long chatId) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+      return;
+    }
+    long localChatId = tdlib.settings().getLocalChatId(chatId);
+    if (localChatId == 0) {
+      return;
+    }
+    List<String> ids = new ArrayList<>(2);
+    ids.add(makeShortcutId(tdlib.id(), localChatId, false));
+    ids.add(makeShortcutId(tdlib.id(), localChatId, true));
+    removeShortcuts(ids);
+    try {
+      ShortcutManagerCompat.removeDynamicShortcuts(AppContext.get(), ids);
+    } catch (Throwable ignored) { }
+  }
+
+  @RequiresApi(Build.VERSION_CODES.R)
   private static void removeShortcuts (List<String> shortcutIds) {
     android.content.pm.ShortcutManager manager =
       AppContext.get().getSystemService(android.content.pm.ShortcutManager.class);

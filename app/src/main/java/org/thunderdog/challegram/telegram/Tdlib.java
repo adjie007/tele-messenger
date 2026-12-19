@@ -78,6 +78,7 @@ import org.thunderdog.challegram.theme.Theme;
 import org.thunderdog.challegram.tool.Strings;
 import org.thunderdog.challegram.tool.TGCountry;
 import org.thunderdog.challegram.tool.UI;
+import org.thunderdog.challegram.vault.VaultManager;
 import org.thunderdog.challegram.ui.EditRightsController;
 import org.thunderdog.challegram.unsorted.AppContext;
 import org.thunderdog.challegram.unsorted.DeviceTokenRetrieverInstance;
@@ -490,6 +491,8 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
   private final TdlibContactManager contactManager;
   private final TdlibQuickAckManager quickAckManager;
   private final TdlibSettingsManager settingsManager;
+  private final VaultManager vaultManager;
+  private final TdlibChatList vaultChatList;
   private final TdlibWallpaperManager wallpaperManager;
   private final TdlibNotificationManager notificationManager;
   private final TdlibFileGenerationManager fileGenerationManager;
@@ -640,6 +643,12 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
     this.settingsManager = new TdlibSettingsManager(this);
     if (needMeasure) {
       Log.v("INITIALIZATION: Tdlib.settingsManager -> %dms", SystemClock.uptimeMillis() - ms);
+      ms = SystemClock.uptimeMillis();
+    }
+    this.vaultManager = new VaultManager(this);
+    this.vaultChatList = new TdlibChatList(this, ChatPosition.CHAT_LIST_MAIN, true);
+    if (needMeasure) {
+      Log.v("INITIALIZATION: Tdlib.vaultManager -> %dms", SystemClock.uptimeMillis() - ms);
       ms = SystemClock.uptimeMillis();
     }
     this.wallpaperManager = new TdlibWallpaperManager(this);
@@ -2598,6 +2607,14 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
 
   public TdlibSettingsManager settings () {
     return settingsManager;
+  }
+
+  public VaultManager vault () {
+    return vaultManager;
+  }
+
+  public @NonNull TdlibChatList vaultChatList () {
+    return vaultChatList;
   }
 
   public TdlibNotificationManager notifications () {
@@ -8353,6 +8370,9 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
         chatList.onUpdateNewChat(update.chat);
       }
     }
+    if (vaultChatList != null) {
+      vaultChatList.onUpdateNewChat(update.chat);
+    }
   }
 
   public void refreshChatState (long chatId) {
@@ -8472,8 +8492,11 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
       listChanges = setChatPositions(chat, update.positions);
     }
     listeners.updateChatLastMessage(update, listChanges);
+    if (vaultChatList != null && listChanges != null && !listChanges.isEmpty()) {
+      ChatListChange lastChange = listChanges.get(listChanges.size() - 1);
+      vaultChatList.refreshVaultEntry(lastChange.chat);
+    }
   }
-
   public static int CHAT_MARKED_AS_UNREAD = -1;
   public static int CHAT_FAILED = -2;
   public static int CHAT_LOADING = -3;
@@ -8667,6 +8690,9 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
     }
     if (chatListChange != null) {
       listeners.updateChatPosition(update, chatListChange);
+      if (vaultChatList != null) {
+        vaultChatList.onUpdateChatPosition(chatListChange.chat, chatListChange.change);
+      }
     }
   }
 
@@ -10060,6 +10086,11 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
 
   @TdlibThread
   private boolean setUnreadCounters (@NonNull TdApi.ChatList chatList, int unreadMessageCount, int unreadUnmutedCount) {
+    if (vaultManager != null) {
+      TdlibCounter hidden = vaultManager.hiddenContribution(chatList);
+      unreadMessageCount = Math.max(0, unreadMessageCount - hidden.messageCount);
+      unreadUnmutedCount = Math.max(0, unreadUnmutedCount - hidden.messageUnmutedCount);
+    }
     TdlibCounter counter = getCounter(chatList);
     if (counter.messageCount == unreadMessageCount && counter.messageUnmutedCount == unreadUnmutedCount) {
       return false;
@@ -10085,6 +10116,14 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
 
   @TdlibThread
   private boolean setUnreadChatCounters (@NonNull TdApi.ChatList chatList, int totalCount, int unreadChatCount, int unreadUnmutedCount, int markedAsUnreadCount, int markedAsUnreadUnmutedCount) {
+    if (vaultManager != null) {
+      TdlibCounter hidden = vaultManager.hiddenContribution(chatList);
+      totalCount = Math.max(0, totalCount - hidden.totalChatCount);
+      unreadChatCount = Math.max(0, unreadChatCount - hidden.chatCount);
+      unreadUnmutedCount = Math.max(0, unreadUnmutedCount - hidden.chatUnmutedCount);
+      markedAsUnreadCount = Math.max(0, markedAsUnreadCount - hidden.markedAsUnreadCount);
+      markedAsUnreadUnmutedCount = Math.max(0, markedAsUnreadUnmutedCount - hidden.markedAsUnreadUnmutedCount);
+    }
     TdlibCounter counter = getCounter(chatList);
 
     int oldUnreadCount = Math.max(counter.chatCount, 0);
@@ -10099,6 +10138,106 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
     }
 
     return false;
+  }
+
+  @AnyThread
+  public void onVaultHiddenChatStateChanged (long chatId, boolean hidden) {
+    if (inTdlibThread()) {
+      onVaultHiddenChatStateChangedOnTdlibThread(chatId, hidden);
+    } else {
+      runOnTdlibThread(() -> onVaultHiddenChatStateChangedOnTdlibThread(chatId, hidden));
+    }
+  }
+
+  @TdlibThread
+  private void onVaultHiddenChatStateChangedOnTdlibThread (long chatId, boolean hidden) {
+    final TdApi.Chat chat;
+    synchronized (dataLock) {
+      chat = chats.get(chatId);
+    }
+    if (chat != null) {
+      if (hidden && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        TdlibNotificationUtils.removeChatShortcut(this, chatId);
+      }
+      final List<TdlibChatList> lists;
+      synchronized (chatLists) {
+        lists = new ArrayList<>(chatLists.values());
+      }
+      for (TdlibChatList list : lists) {
+        list.onVaultHiddenStateChanged(chat, hidden);
+      }
+      if (vaultChatList != null) {
+        vaultChatList.onVaultHiddenStateChanged(chat, hidden);
+      }
+      if (chat.positions != null) {
+        for (TdApi.ChatPosition position : chat.positions) {
+          if (position != null && position.order != 0) {
+            adjustCounterForHiddenChat(chat, position.list, hidden ? -1 : 1);
+          }
+        }
+      }
+    }
+    notifications().onUpdateNotifications(chatId);
+  }
+
+  private static int adjustCounterValue (int value, int delta) {
+    if (value < 0) {
+      return value;
+    }
+    return Math.max(0, value + delta);
+  }
+
+  @TdlibThread
+  private void adjustCounterForHiddenChat (TdApi.Chat chat, TdApi.ChatList chatList, int sign) {
+    if (vaultManager == null) {
+      return;
+    }
+    TdlibCounter contribution = vaultManager.contributionForChat(chat, chatList);
+    if (contribution.totalChatCount == 0 && contribution.chatCount == 0 && contribution.chatUnmutedCount == 0 &&
+      contribution.markedAsUnreadCount == 0 && contribution.markedAsUnreadUnmutedCount == 0 &&
+      contribution.messageCount == 0 && contribution.messageUnmutedCount == 0) {
+      return;
+    }
+    final String key = TD.makeChatListKey(chatList);
+    TdlibCounter counter = counters.get(key);
+    if (counter == null) {
+      return;
+    }
+    int oldTotal = Math.max(counter.totalChatCount, 0);
+    int oldChat = Math.max(counter.chatCount, 0);
+    int oldChatUnmuted = Math.max(counter.chatUnmutedCount, 0);
+    int oldMarked = Math.max(counter.markedAsUnreadCount, 0);
+    int oldMarkedUnmuted = Math.max(counter.markedAsUnreadUnmutedCount, 0);
+    int oldMessage = Math.max(counter.messageCount, 0);
+    int oldMessageUnmuted = Math.max(counter.messageUnmutedCount, 0);
+
+    counter.totalChatCount = adjustCounterValue(counter.totalChatCount, sign * contribution.totalChatCount);
+    counter.chatCount = adjustCounterValue(counter.chatCount, sign * contribution.chatCount);
+    counter.chatUnmutedCount = adjustCounterValue(counter.chatUnmutedCount, sign * contribution.chatUnmutedCount);
+    counter.markedAsUnreadCount = adjustCounterValue(counter.markedAsUnreadCount, sign * contribution.markedAsUnreadCount);
+    counter.markedAsUnreadUnmutedCount = adjustCounterValue(counter.markedAsUnreadUnmutedCount, sign * contribution.markedAsUnreadUnmutedCount);
+    counter.messageCount = adjustCounterValue(counter.messageCount, sign * contribution.messageCount);
+    counter.messageUnmutedCount = adjustCounterValue(counter.messageUnmutedCount, sign * contribution.messageUnmutedCount);
+
+    int newTotal = Math.max(counter.totalChatCount, 0);
+    int newChat = Math.max(counter.chatCount, 0);
+    int newChatUnmuted = Math.max(counter.chatUnmutedCount, 0);
+    int newMessage = Math.max(counter.messageCount, 0);
+    int newMessageUnmuted = Math.max(counter.messageUnmutedCount, 0);
+
+    if (newTotal == oldTotal && newChat == oldChat && newChatUnmuted == oldChatUnmuted &&
+      Math.max(counter.markedAsUnreadCount, 0) == oldMarked &&
+      Math.max(counter.markedAsUnreadUnmutedCount, 0) == oldMarkedUnmuted &&
+      newMessage == oldMessage && newMessageUnmuted == oldMessageUnmuted) {
+      return;
+    }
+
+    account().storeCounter(chatList, counter, true);
+    account().storeCounter(chatList, counter, false);
+    context.incrementBadgeCounters(chatList, newChat - oldChat, newChatUnmuted - oldChatUnmuted, true);
+    context.incrementBadgeCounters(chatList, newMessage - oldMessage, newMessageUnmuted - oldMessageUnmuted, false);
+    listeners.notifyChatCountersChanged(chatList, counter, (newTotal > 0) != (oldTotal > 0), newTotal, newChat, newChatUnmuted);
+    listeners.notifyMessageCountersChanged(chatList, counter, newMessage, newMessageUnmuted);
   }
 
   @AnyThread
