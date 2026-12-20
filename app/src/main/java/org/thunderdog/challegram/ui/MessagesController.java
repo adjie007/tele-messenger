@@ -231,6 +231,7 @@ import org.thunderdog.challegram.util.StringList;
 import org.thunderdog.challegram.util.Unlockable;
 import org.thunderdog.challegram.util.text.Text;
 import org.thunderdog.challegram.util.text.TextColorSets;
+import org.thunderdog.challegram.vault.VaultManager;
 import org.thunderdog.challegram.v.HeaderEditText;
 import org.thunderdog.challegram.v.MessagesLayoutManager;
 import org.thunderdog.challegram.v.MessagesRecyclerView;
@@ -2348,6 +2349,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
   @Override
   public boolean saveInstanceState (Bundle outState, String keyPrefix) {
     Arguments args = getArguments();
+    if (args != null && args.chat != null && tdlib.vault().isVaultEnabled() && tdlib.vault().isHidden(args.chat.id)) {
+      return false; // chat tersembunyi tidak boleh dipulihkan tanpa PIN
+    }
     if (args != null) {
       super.saveInstanceState(outState, keyPrefix);
       outState.putInt(keyPrefix + "type", args.constructor);
@@ -2661,6 +2665,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     super.setArguments(args);
 
     this.chat = args.chat;
+    attachVaultLockListener();
     this.customBotPlaceholder = null;
     this.customCaptionPlaceholder = null;
     this.messageThread = args.messageThread;
@@ -4052,6 +4057,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   @Override
   public void onFocus () {
     super.onFocus();
+    runOnUiThreadOptional(this::closeIfHiddenAndLocked);
     if (promptDraftPrefillOnFocus) {
       promptDraftPrefillOnFocus = false;
       fillDraft(this.fillDraft, true);
@@ -4159,9 +4165,42 @@ public class MessagesController extends ViewController<MessagesController.Argume
     }
   }
 
+  private final VaultManager.VaultListener vaultLockListener = new VaultManager.VaultListener() {
+    @Override
+    public void onVaultStateChanged () {
+      runOnUiThreadOptional(MessagesController.this::closeIfHiddenAndLocked);
+    }
+  };
+  private boolean vaultLockListenerAttached;
+
+  private void attachVaultLockListener () {
+    if (!vaultLockListenerAttached) {
+      vaultLockListenerAttached = true;
+      tdlib.vault().addListener(vaultLockListener);
+    }
+  }
+
+  private void detachVaultLockListener () {
+    if (vaultLockListenerAttached) {
+      vaultLockListenerAttached = false;
+      tdlib.vault().removeListener(vaultLockListener);
+    }
+  }
+
+  private boolean isVaultProtectedChat () {
+    return chat != null && tdlib.vault().isVaultEnabled() && tdlib.vault().isHidden(chat.id) && tdlib.vault().settings().isScreenshotProtectEnabled();
+  }
+
+  /** Menutup layar chat tersembunyi saat Brankas terkunci. */
+  private void closeIfHiddenAndLocked () {
+    if (!isDestroyed() && chat != null && tdlib.vault().isVaultEnabled() && tdlib.vault().isHidden(chat.id) && !tdlib.vault().isUnlocked()) {
+      navigateBack();
+    }
+  }
+
   @Override
   public final boolean shouldDisallowScreenshots () {
-    return !Config.ENABLE_TEST_HOOKS && ((chat != null && (isSecretChat() || chat.hasProtectedContent || manager.hasVisibleProtectedContent())) || super.shouldDisallowScreenshots());
+    return !Config.ENABLE_TEST_HOOKS && ((chat != null && (isSecretChat() || chat.hasProtectedContent || manager.hasVisibleProtectedContent() || isVaultProtectedChat())) || super.shouldDisallowScreenshots());
   }
 
   @Override
@@ -4324,6 +4363,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   @Override
   public void destroy () {
+    detachVaultLockListener();
     if (inputView != null) {
       inputView.cancelKeyboardInsertions();
     }

@@ -25,6 +25,8 @@ public final class VaultSettings {
   private static final String KEY_BIOMETRIC_VERIFIER = "vault_biometric_verifier";
   private static final String KEY_FAILED_ATTEMPTS = "vault_failed_attempts";
   private static final String KEY_LOCKED_UNTIL = "vault_locked_until";
+  private static final String KEY_LOCK_ELAPSED_UNTIL = "vault_lock_elapsed_until";
+  private static final String KEY_LOCK_DELAY = "vault_lock_delay";
   private static final String KEY_AUTO_LOCK_MS = "vault_auto_lock_ms";
   private static final String KEY_NOTIFY_MODE = "vault_notify_mode";
   private static final String KEY_UNLOCK_LONG_TITLE = "vault_unlock_long_title";
@@ -141,7 +143,26 @@ public final class VaultSettings {
     }
   }
 
+  public long getLockElapsedUntil () {
+    return Settings.instance().getLong(key(KEY_LOCK_ELAPSED_UNTIL), 0L);
+  }
+
+  public long getLockDelay () {
+    return Settings.instance().getLong(key(KEY_LOCK_DELAY), 0L);
+  }
+
+  public void setLockElapsed (long elapsedUntil, long delay) {
+    if (elapsedUntil > 0 && delay > 0) {
+      Settings.instance().putLong(key(KEY_LOCK_ELAPSED_UNTIL), elapsedUntil);
+      Settings.instance().putLong(key(KEY_LOCK_DELAY), delay);
+    } else {
+      Settings.instance().remove(key(KEY_LOCK_ELAPSED_UNTIL));
+      Settings.instance().remove(key(KEY_LOCK_DELAY));
+    }
+  }
+
   public void resetBruteForce () {
+    setLockElapsed(0, 0);
     setFailedAttempts(0);
     setLockedUntil(0);
   }

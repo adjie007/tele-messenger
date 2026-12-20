@@ -131,7 +131,41 @@ public final class VaultManager implements UI.StateListener {
   }
 
   public long getLockoutRemainingMs () {
-    return Math.max(0L, settings.getLockedUntil() - System.currentTimeMillis());
+    synchronized (this) {
+      return computeLockoutRemainingMs();
+    }
+  }
+
+  /** Memulai jeda: disimpan dengan jam dinding dan jam monoton (elapsedRealtime) supaya mengubah jam HP tidak melewati jeda. */
+  private void startLockout (long delay) {
+    settings.setLockedUntil(System.currentTimeMillis() + delay);
+    settings.setLockElapsed(SystemClock.elapsedRealtime() + delay, delay);
+  }
+
+  private long computeLockoutRemainingMs () {
+    long wallUntil = settings.getLockedUntil();
+    if (wallUntil <= 0L) {
+      return 0L;
+    }
+    long remaining = wallUntil - System.currentTimeMillis();
+    long elapsedUntil = settings.getLockElapsedUntil();
+    long delay = settings.getLockDelay();
+    if (elapsedUntil > 0L && delay > 0L) {
+      long remainingElapsed = elapsedUntil - SystemClock.elapsedRealtime();
+      if (remainingElapsed > delay) {
+        // Penghitung monoton lebih kecil dari saat jeda dimulai: HP di-restart. Jam dinding bisa saja diubah,
+        // jadi jeda dimulai ulang dari awal.
+        startLockout(delay);
+        return delay;
+      }
+      remaining = Math.max(remaining, remainingElapsed);
+    }
+    if (remaining <= 0L) {
+      settings.setLockedUntil(0);
+      settings.setLockElapsed(0, 0);
+      return 0L;
+    }
+    return remaining;
   }
 
   public boolean isLockedOut () {
@@ -149,10 +183,9 @@ public final class VaultManager implements UI.StateListener {
 
   public @NonNull PinCheck verifyPin (@NonNull String pin) {
     synchronized (this) {
-      long now = System.currentTimeMillis();
-      long lockedUntil = settings.getLockedUntil();
-      if (lockedUntil > now) {
-        return new PinCheck(PIN_LOCKED, lockedUntil - now);
+      long lockRemaining = computeLockoutRemainingMs();
+      if (lockRemaining > 0L) {
+        return new PinCheck(PIN_LOCKED, lockRemaining);
       }
       if (!isVaultEnabled()) {
         return new PinCheck(PIN_WRONG, 0L);
@@ -174,7 +207,7 @@ public final class VaultManager implements UI.StateListener {
       settings.setFailedAttempts(attempts);
       long delay = lockoutDelayForAttempts(attempts);
       if (delay > 0L) {
-        settings.setLockedUntil(now + delay);
+        startLockout(delay);
       }
       if (unlocked) {
         unlocked = false;
@@ -206,7 +239,7 @@ public final class VaultManager implements UI.StateListener {
           settings.setFailedAttempts(attempts);
           long delay = lockoutDelayForAttempts(attempts);
           if (delay > 0L) {
-            settings.setLockedUntil(System.currentTimeMillis() + delay);
+            startLockout(delay);
           }
         }
         return false;

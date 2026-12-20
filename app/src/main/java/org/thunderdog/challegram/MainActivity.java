@@ -1426,6 +1426,9 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
           return null;
         }
       }
+      if (restore.getChatId() != 0 && tdlib.vault().isVaultEnabled() && tdlib.vault().isHidden(restore.getChatId())) {
+        return null; // jangan pulihkan layar chat tersembunyi tanpa PIN
+      }
       return restore;
     }
     return null;
