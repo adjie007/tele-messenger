@@ -6026,10 +6026,7 @@ public class TdlibUi extends Handler {
       VaultUi.hideChats(context, tdlib, new long[] { chatId }, after);
       return true;
     } else if (actionId == R.id.btn_unhideChat) {
-      VaultUi.unhideChat(tdlib, chatId);
-      if (after != null) {
-        after.run();
-      }
+      VaultUi.unhideChat(context, tdlib, chatId, after);
       return true;
     } else if (actionId == R.id.btn_notifications) {
       tdlib.ui().toggleMute(context, chatId, false, after);

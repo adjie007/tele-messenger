@@ -189,8 +189,35 @@ public final class VaultUi {
     }
   }
 
-  public static void unhideChat (@NonNull Tdlib tdlib, long chatId) {
-    tdlib.vault().hiddenChats().unhideChat(chatId);
+  /** Menampilkan kembali chat tersembunyi: wajib membuka Brankas (PIN/sidik jari) lebih dulu. */
+  public static void unhideChat (@NonNull ViewController<?> parent, @NonNull Tdlib tdlib, long chatId) {
+    unhideChat(parent, tdlib, chatId, null);
+  }
+
+  public static void unhideChat (@NonNull ViewController<?> parent, @NonNull Tdlib tdlib, long chatId, @Nullable Runnable onDone) {
+    final VaultManager vault = tdlib.vault();
+    final Runnable unhide = () -> {
+      vault.hiddenChats().unhideChat(chatId);
+      if (onDone != null) {
+        onDone.run();
+      }
+    };
+    if (!vault.isVaultEnabled() || vault.isUnlocked()) {
+      unhide.run();
+    } else {
+      openVault(parent, tdlib, unhide);
+    }
+  }
+
+  /** Membuka layar pengaturan Brankas; jika Brankas aktif, wajib dibuka dulu. */
+  public static void openVaultSettings (@NonNull ViewController<?> parent, @NonNull Tdlib tdlib) {
+    final VaultManager vault = tdlib.vault();
+    final Runnable open = () -> parent.navigateTo(new HiddenChatsSettingsController(parent.context(), tdlib));
+    if (!vault.isVaultEnabled() || vault.isUnlocked()) {
+      open.run();
+    } else {
+      openVault(parent, tdlib, open);
+    }
   }
 
   public static boolean isChatHidden (@NonNull Tdlib tdlib, long chatId) {

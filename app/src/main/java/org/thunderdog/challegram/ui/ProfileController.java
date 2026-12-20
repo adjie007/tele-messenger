@@ -732,7 +732,7 @@ public class ProfileController extends ViewController<ProfileController.Args> im
     } else if (id == R.id.btn_unhideChat) {
       long chatId = getChatId();
       if (chatId != 0) {
-        org.thunderdog.challegram.vault.VaultUi.unhideChat(tdlib, chatId);
+        org.thunderdog.challegram.vault.VaultUi.unhideChat(this, tdlib, chatId);
       }
       return;
     }

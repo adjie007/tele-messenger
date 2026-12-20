@@ -505,7 +505,7 @@ public class SettingsPrivacyController extends RecyclerViewController<SettingsPr
       tdlib.ui().openPasscodeSetup(this);
     } else if (id == R.id.btn_hiddenChats) {
       lastClickedButton = id;
-      navigateTo(new HiddenChatsSettingsController(context, tdlib));
+      org.thunderdog.challegram.vault.VaultUi.openVaultSettings(this, tdlib);
     } else if (id == R.id.btn_passkeys) {
       SettingsPasskeysController c = new SettingsPasskeysController(context, tdlib);
       c.setArguments(new SettingsPasskeysController.Args(false, passkeys, this::setPasskeys));

@@ -2207,7 +2207,7 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
         @Override
         public void onForceTouchAction (ForceTouchView.ForceTouchContext context, int actionId, Object arg) {
           if (actionId == R.id.btn_unhideChat) {
-            VaultUi.unhideChat(tdlib, chatId);
+            VaultUi.unhideChat(ChatsController.this, tdlib, chatId);
           }
         }
       };
@@ -2288,7 +2288,7 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
             new int[] { R.drawable.baseline_visibility_24, R.drawable.baseline_cancel_24 },
             (itemView, id) -> {
               if (id == R.id.btn_unhideChat) {
-                VaultUi.unhideChat(tdlib, chatId);
+                VaultUi.unhideChat(ChatsController.this, tdlib, chatId);
               }
               return true;
             });
