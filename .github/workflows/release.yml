@@ -59,6 +59,7 @@ jobs:
       - name: Android SDK & NDK
         run: |
           export ANDROID_SDK_ROOT="$HOME/Android/Sdk"
+          mkdir -p "$ANDROID_SDK_ROOT"
           scripts/setup-sdk.sh
           echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
 
