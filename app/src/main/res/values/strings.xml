@@ -1992,7 +1992,7 @@
   <string name="CopiedHashtag">Hashtag has been copied to the clipboard</string>
   <string name="CopiedCashtag">Cashtag has been copied to the clipboard</string>
   <string name="InviteFriends">Invite Friends</string>
-  <string name="InviteText">Hey, let\'s switch to %1$s:\n%2$s</string>
+  <string name="InviteText">Hey, I use %1$s, an unofficial Telegram client for Android. Download it here:\n%2$s</string>
   <string name="OpenProfile">View Profile</string>
   <string name="OpenChannel">View Channel</string>
   <string name="OpenGroup">View Group</string>
@@ -2678,9 +2678,9 @@
   <string name="ContactsOnTelegramMany_other">%2$s and %1$s more of your contacts are&#160;using&#160;Telegram</string>
   <string name="SearchPeople">Search People</string>
   <string name="ManyContactsJoined">1000+ contacts on Telegram</string>
-  <string name="InviteTextCommonMany_one">Hey, I\'m using Telegram to chat – and so is %1$s of our other contacts. Join us! Download it here: %2$s</string>
-  <string name="InviteTextCommonMany_other">Hey, I\'m using Telegram to chat – and so are %1$s of our other contacts. Join us! Download it here: %2$s</string>
-  <string name="InviteTextCommonOverThousand">Hey, I\'m using Telegram to chat – and so are 1000+ of our other contacts. Join us! Download it here: %1$s</string>
+  <string name="InviteTextCommonMany_one">Hey, I\'m using Tele Messenger (an unofficial Telegram client for Android) – and so is %1$s of our other contacts. Download it here: %2$s</string>
+  <string name="InviteTextCommonMany_other">Hey, I\'m using Tele Messenger (an unofficial Telegram client for Android) – and so are %1$s of our other contacts. Download it here: %2$s</string>
+  <string name="InviteTextCommonOverThousand">Hey, I\'m using Tele Messenger (an unofficial Telegram client for Android) – and so are 1000+ of our other contacts. Download it here: %1$s</string>
   <string name="InviteContacts">Invite Contacts</string>
   <string name="NoRestrictionsHint">Specify at least one restriction rule</string>
   <string name="NoAdminRulesHint">Specify at least one admin rule</string>

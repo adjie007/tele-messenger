@@ -264,13 +264,14 @@ public class TdlibCache implements LiveLocationManager.OutputDelegate, CleanupSt
     setPauseStatusRefreshers(newState != UI.State.RESUMED);
   }
 
+  /** Tautan undangan: halaman rilis Tele Messenger di GitHub (bukan tautan Telegram resmi). */
+  public static final String INVITE_URL = "https://github.com/adjie007/tele-messenger/releases/latest";
+
   public void getInviteText (@Nullable final RunnableData<TdApi.Text> callback) {
-    getDownloadUrl(httpUrl -> {
-      if (callback != null) {
-        String text = Lang.getString(R.string.InviteText, BuildConfig.PROJECT_NAME, httpUrl.url);
-        callback.runWithData(new TdApi.Text(text));
-      }
-    });
+    if (callback != null) {
+      String text = Lang.getString(R.string.InviteText, BuildConfig.PROJECT_NAME, INVITE_URL);
+      callback.runWithData(new TdApi.Text(text));
+    }
   }
 
   private @NonNull AppInstallationUtil.DownloadUrl toDownloadUrl (@Nullable TdApi.HttpUrl url) {

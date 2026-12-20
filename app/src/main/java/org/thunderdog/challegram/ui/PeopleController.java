@@ -370,9 +370,9 @@ public class PeopleController extends RecyclerViewController<PeopleController.Ar
     } else if (viewId == R.id.contact) {
       final TdlibContactManager.UnregisteredContact contact = (TdlibContactManager.UnregisteredContact) ((ListItem) v.getTag()).getData();
       if (contact.importerCount == 1000) {
-        Intents.sendSms(contact.contact.phoneNumber, Lang.getString(R.string.InviteTextCommonOverThousand, BuildConfig.DOWNLOAD_URL));
+        Intents.sendSms(contact.contact.phoneNumber, Lang.getString(R.string.InviteTextCommonOverThousand, org.thunderdog.challegram.telegram.TdlibCache.INVITE_URL));
       } else if (contact.importerCount > 1) {
-        Intents.sendSms(contact.contact.phoneNumber, Lang.plural(R.string.InviteTextCommonMany, contact.importerCount, BuildConfig.DOWNLOAD_URL));
+        Intents.sendSms(contact.contact.phoneNumber, Lang.plural(R.string.InviteTextCommonMany, contact.importerCount, org.thunderdog.challegram.telegram.TdlibCache.INVITE_URL));
       } else {
         tdlib.cache().getInviteText(result -> {
           if (!isDestroyed()) {
