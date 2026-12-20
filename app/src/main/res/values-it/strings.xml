@@ -53,6 +53,7 @@
   <string name="UpdateChecking">Controllo aggiornamenti…</string>
   <string name="UpdateUpToDate">Stai usando l\'ultima versione.</string>
   <string name="UpdateCheckFailed">Impossibile controllare gli aggiornamenti. Verifica la connessione.</string>
+  <string name="UpdateDownloadFailed">Impossibile scaricare l\'aggiornamento. Verifica la connessione.</string>
   <string name="InviteText">Ciao, uso %1$s, un client Telegram non ufficiale per Android. Scaricalo qui:\n%2$s</string>
   <string name="InviteTextCommonMany_one">Ciao, uso Tele Messenger (un client Telegram non ufficiale per Android) e lo usa anche %1$s dei nostri altri contatti. Scaricalo qui: %2$s</string>
   <string name="InviteTextCommonMany_other">Ciao, uso Tele Messenger (un client Telegram non ufficiale per Android) e lo usano anche %1$s dei nostri altri contatti. Scaricalo qui: %2$s</string>

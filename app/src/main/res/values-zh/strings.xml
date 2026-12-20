@@ -53,6 +53,7 @@
   <string name="UpdateChecking">正在检查更新…</string>
   <string name="UpdateUpToDate">您使用的已是最新版本。</string>
   <string name="UpdateCheckFailed">无法检查更新，请检查网络连接。</string>
+  <string name="UpdateDownloadFailed">无法下载更新，请检查网络连接。</string>
   <string name="InviteText">嘿，我在用 %1$s，一款适用于 Android 的非官方 Telegram 客户端。在这里下载：\n%2$s</string>
   <string name="InviteTextCommonMany_one">嘿，我在用 Tele Messenger（适用于 Android 的非官方 Telegram 客户端），我们还有 %1$s 位共同联系人也在用。在这里下载：%2$s</string>
   <string name="InviteTextCommonMany_other">嘿，我在用 Tele Messenger（适用于 Android 的非官方 Telegram 客户端），我们还有 %1$s 位共同联系人也在用。在这里下载：%2$s</string>

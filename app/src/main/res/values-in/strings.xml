@@ -53,6 +53,7 @@
   <string name="UpdateChecking">Memeriksa pembaruan…</string>
   <string name="UpdateUpToDate">Anda sudah memakai versi terbaru.</string>
   <string name="UpdateCheckFailed">Gagal memeriksa pembaruan. Periksa koneksi Anda.</string>
+  <string name="UpdateDownloadFailed">Gagal mengunduh pembaruan. Periksa koneksi Anda.</string>
   <string name="InviteText">Halo, saya pakai %1$s, klien Telegram tidak resmi untuk Android. Unduh di sini:\n%2$s</string>
   <string name="InviteTextCommonMany_one">Halo, saya pakai Tele Messenger (klien Telegram tidak resmi untuk Android) – begitu juga %1$s kontak kita yang lain. Unduh di sini: %2$s</string>
   <string name="InviteTextCommonMany_other">Halo, saya pakai Tele Messenger (klien Telegram tidak resmi untuk Android) – begitu juga %1$s kontak kita yang lain. Unduh di sini: %2$s</string>

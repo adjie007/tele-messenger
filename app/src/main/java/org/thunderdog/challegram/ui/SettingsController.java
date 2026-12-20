@@ -108,7 +108,7 @@ public class SettingsController extends ViewController<Void> implements
   Menu, MoreDelegate, OptionDelegate,
   TdlibCache.MyUserDataChangeListener, ConnectionListener, StickersListener, MediaLayout.MediaGalleryCallback,
   ActivityResultHandler, View.OnLongClickListener, SessionListener, GlobalTokenStateListener, TdlibCache.UserDataChangeListener,
-  TdlibOptionListener, GlobalCallProblemsListener {
+  TdlibOptionListener, GlobalCallProblemsListener, AppUpdater.Listener {
 
   private final AvatarPickerManager avatarPickerManager;
   private ComplexHeaderView headerCell;
@@ -649,6 +649,40 @@ public class SettingsController extends ViewController<Void> implements
             }
           }
           view.setText(obtainWrapper(text, TdApi.SetBio.CONSTRUCTOR));
+        } else if (itemId == R.id.btn_checkUpdates) {
+          AppUpdater updater = context().appUpdater();
+          switch (updater.state()) {
+            case AppUpdater.State.NONE: {
+              view.setEnabledAnimated(true, isUpdate);
+              view.setName(R.string.CheckForUpdates);
+              break;
+            }
+            case AppUpdater.State.CHECKING: {
+              view.setEnabledAnimated(false, isUpdate);
+              view.setName(R.string.CheckingForUpdates);
+              break;
+            }
+            case AppUpdater.State.AVAILABLE: {
+              view.setEnabledAnimated(true, isUpdate);
+              long bytesToDownload = updater.totalBytesToDownload() - updater.bytesDownloaded();
+              if (bytesToDownload > 0) {
+                view.setName(Lang.getStringBold(R.string.DownloadUpdateSize, Strings.buildSize(bytesToDownload)));
+              } else {
+                view.setName(R.string.DownloadUpdate);
+              }
+              break;
+            }
+            case AppUpdater.State.DOWNLOADING: {
+              view.setEnabledAnimated(false, isUpdate);
+              view.setName(Lang.getDownloadProgress(updater.bytesDownloaded(), updater.totalBytesToDownload(), true));
+              break;
+            }
+            case AppUpdater.State.READY_TO_INSTALL: {
+              view.setEnabledAnimated(true, isUpdate);
+              view.setName(R.string.InstallUpdate);
+              break;
+            }
+          }
         }
       }
     };
@@ -826,10 +860,25 @@ public class SettingsController extends ViewController<Void> implements
     TGLegacyManager.instance().addEmojiListener(adapter);
     TdlibManager.instance().global().addTokenStateListener(this);
     TdlibManager.instance().global().addCallProblemsListener(this);
+    context().appUpdater().addListener(this);
 
     loadActiveSessions();
 
     return contentView;
+  }
+
+  @Override
+  public void onAppUpdateStateChanged (int state, int oldState, boolean isApk) {
+    if (adapter != null) {
+      adapter.updateValuedSettingById(R.id.btn_checkUpdates);
+    }
+  }
+
+  @Override
+  public void onAppUpdateDownloadProgress (long bytesDownloaded, long totalBytesToDownload) {
+    if (adapter != null) {
+      adapter.updateValuedSettingById(R.id.btn_checkUpdates);
+    }
   }
 
   @Override
@@ -1039,6 +1088,7 @@ public class SettingsController extends ViewController<Void> implements
     TGLegacyManager.instance().removeEmojiListener(adapter);
     TdlibManager.instance().global().removeTokenStateListener(this);
     TdlibManager.instance().global().removeCallProblemsListener(this);
+    context().appUpdater().removeListener(this);
     headerCell.performDestroy();
   }
 

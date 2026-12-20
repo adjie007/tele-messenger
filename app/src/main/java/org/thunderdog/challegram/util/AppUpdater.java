@@ -13,12 +13,19 @@
 package org.thunderdog.challegram.util;
 
 import android.app.Activity;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
 import android.content.Intent;
 import android.content.IntentSender;
+import android.os.Build;
 
 import androidx.annotation.IntDef;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
 
 import com.google.android.play.core.appupdate.AppUpdateInfo;
 import com.google.android.play.core.appupdate.AppUpdateManager;
@@ -544,6 +551,9 @@ public class AppUpdater implements
   private void onUpdateDownloadProgress (long bytesDownloaded, long totalBytesToDownload) {
     this.bytesDownloaded = bytesDownloaded;
     this.totalBytesToDownload = totalBytesToDownload;
+    if (flowType == FlowType.GITHUB) {
+      notifyGithubDownloadProgress(bytesDownloaded, totalBytesToDownload);
+    }
     for (Listener listener : listeners) {
       listener.onAppUpdateDownloadProgress(bytesDownloaded, totalBytesToDownload);
     }
@@ -596,10 +606,13 @@ public class AppUpdater implements
   private static final String GITHUB_REPO = "adjie007/tele-messenger";
   private static final long GITHUB_CHECK_INTERVAL_MS = 30L * 60L * 1000L;
   private static final String APK_MIME = "application/vnd.android.package-archive";
+  private static final String UPDATE_CHANNEL_ID = "app_updates";
+  private static final int UPDATE_NOTIFICATION_ID = 7422;
 
   private long githubLastCheckTime;
   private String githubApkUrl;
   private File githubApkFile;
+  private long lastUpdateNotifyTime;
 
   private static int[] parseVersion (@Nullable String raw) {
     if (raw == null) return new int[0];
@@ -727,9 +740,12 @@ public class AppUpdater implements
         final long finalSize = size;
         final String version = tag.startsWith("v") ? tag.substring(1) : tag;
         UI.post(() -> {
+          githubManualCheck = false;
           githubApkUrl = finalUrl;
-          githubApkFile = null;
-          onUpdateAvailable(FlowType.GITHUB, 0, finalSize, version, null, false);
+          File cached = githubUpdateFile(version);
+          boolean ready = cached.isFile() && cached.length() > 0 && (finalSize <= 0 || cached.length() == finalSize);
+          githubApkFile = ready ? cached : null;
+          onUpdateAvailable(FlowType.GITHUB, ready ? cached.length() : 0, finalSize > 0 ? finalSize : cached.length(), version, null, ready);
         });
       } catch (Throwable t) {
         Log.e("Unable to check GitHub updates", t);
@@ -779,14 +795,26 @@ public class AppUpdater implements
     }
   }
 
+  private File githubUpdateFile (@Nullable String version) {
+    File dir = new File(context.getCacheDir(), "updates");
+    if (StringUtils.isEmpty(version)) {
+      return new File(dir, "tele-messenger-update.apk");
+    }
+    return new File(dir, "tele-messenger-update-" + version.replaceAll("[^0-9A-Za-z._-]", "_") + ".apk");
+  }
+
   private void downloadGithubUpdate () {
     final String url = githubApkUrl;
     if (url == null) return;
+    final String version = displayVersion;
+    githubApkFile = null;
     setState(State.DOWNLOADING);
+    lastUpdateNotifyTime = 0;
+    notifyGithubDownloadProgress(0, totalBytesToDownload());
     new Thread(() -> {
       HttpURLConnection c = null;
-      File dir = new File(context.getCacheDir(), "updates");
-      File out = new File(dir, "tele-messenger-update.apk");
+      File out = githubUpdateFile(version);
+      File dir = out.getParentFile();
       try {
         dir.mkdirs();
         c = (HttpURLConnection) new URL(url).openConnection();
@@ -811,22 +839,101 @@ public class AppUpdater implements
             }
           }
         }
+        File[] cachedFiles = dir.listFiles();
+        if (cachedFiles != null) {
+          for (File f : cachedFiles) {
+            if (f.getName().startsWith("tele-messenger-update") && !f.equals(out)) {
+              //noinspection ResultOfMethodCallIgnored
+              f.delete();
+            }
+          }
+        }
         UI.post(() -> {
           githubApkFile = out;
-          onUpdateAvailable(FlowType.GITHUB, out.length(), out.length(), displayVersion, null, true);
+          notifyGithubUpdateReady();
+          onUpdateAvailable(FlowType.GITHUB, out.length(), out.length(), version, null, true);
         });
       } catch (Throwable t) {
         Log.e("Unable to download GitHub update", t);
         out.delete();
         UI.post(() -> {
           if (state == State.DOWNLOADING) {
+            lastUpdateNotifyTime = 0;
+            cancelGithubUpdateNotification();
             setState(State.AVAILABLE);
+            UI.showToast(Lang.getString(R.string.UpdateDownloadFailed), android.widget.Toast.LENGTH_LONG);
           }
         });
       } finally {
         if (c != null) c.disconnect();
       }
     }, "github-update-download").start();
+  }
+
+  private PendingIntent updateNotificationIntent () {
+    Intent intent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+    if (intent == null) return null;
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+    return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+  }
+
+  private void postUpdateNotification (android.app.Notification notification) {
+    try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null && nm.getNotificationChannel(UPDATE_CHANNEL_ID) == null) {
+          nm.createNotificationChannel(new NotificationChannel(UPDATE_CHANNEL_ID, Lang.getString(R.string.AppUpdates), NotificationManager.IMPORTANCE_LOW));
+        }
+      }
+      NotificationManagerCompat.from(context).notify(UPDATE_NOTIFICATION_ID, notification);
+    } catch (SecurityException ignored) {
+      // Izin notifikasi belum diberikan; unduhan tetap berjalan.
+    }
+  }
+
+  private void notifyGithubDownloadProgress (long downloaded, long total) {
+    long now = android.os.SystemClock.elapsedRealtime();
+    if (lastUpdateNotifyTime != 0 && now - lastUpdateNotifyTime < 500) {
+      return;
+    }
+    lastUpdateNotifyTime = now;
+    int percent = total > 0 ? (int) Math.min(100, downloaded * 100 / total) : 0;
+    NotificationCompat.Builder b = new NotificationCompat.Builder(context, UPDATE_CHANNEL_ID)
+      .setSmallIcon(R.drawable.baseline_file_download_24)
+      .setContentTitle(Lang.getString(R.string.DownloadUpdate))
+      .setContentText(Lang.getDownloadProgress(downloaded, total, true))
+      .setProgress(100, percent, total <= 0)
+      .setOngoing(true)
+      .setOnlyAlertOnce(true)
+      .setPriority(NotificationCompat.PRIORITY_LOW);
+    PendingIntent contentIntent = updateNotificationIntent();
+    if (contentIntent != null) {
+      b.setContentIntent(contentIntent);
+    }
+    postUpdateNotification(b.build());
+  }
+
+  private void notifyGithubUpdateReady () {
+    lastUpdateNotifyTime = 0;
+    NotificationCompat.Builder b = new NotificationCompat.Builder(context, UPDATE_CHANNEL_ID)
+      .setSmallIcon(R.drawable.baseline_file_download_24)
+      .setContentTitle(Lang.getString(R.string.DownloadUpdate))
+      .setContentText(Lang.getString(R.string.AppUpdateReady))
+      .setAutoCancel(true)
+      .setOnlyAlertOnce(true)
+      .setPriority(NotificationCompat.PRIORITY_DEFAULT);
+    PendingIntent contentIntent = updateNotificationIntent();
+    if (contentIntent != null) {
+      b.setContentIntent(contentIntent);
+    }
+    postUpdateNotification(b.build());
+  }
+
+  private void cancelGithubUpdateNotification () {
+    try {
+      NotificationManagerCompat.from(context).cancel(UPDATE_NOTIFICATION_ID);
+    } catch (SecurityException ignored) {
+    }
   }
 
   private void installGithubUpdate () {

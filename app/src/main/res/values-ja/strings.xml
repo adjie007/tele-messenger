@@ -53,6 +53,7 @@
   <string name="UpdateChecking">アップデートを確認中…</string>
   <string name="UpdateUpToDate">最新バージョンをご利用中です。</string>
   <string name="UpdateCheckFailed">アップデートを確認できませんでした。接続を確認してください。</string>
+  <string name="UpdateDownloadFailed">アップデートをダウンロードできませんでした。接続を確認してください。</string>
   <string name="InviteText">%1$sを使っています。Android用の非公式Telegramクライアントです。こちらからダウンロード：\n%2$s</string>
   <string name="InviteTextCommonMany_one">Tele Messenger（Android用の非公式Telegramクライアント）を使っています。共通の連絡先%1$s人も使っています。こちらからダウンロード：%2$s</string>
   <string name="InviteTextCommonMany_other">Tele Messenger（Android用の非公式Telegramクライアント）を使っています。共通の連絡先%1$s人も使っています。こちらからダウンロード：%2$s</string>

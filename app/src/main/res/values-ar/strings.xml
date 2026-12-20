@@ -53,6 +53,7 @@
   <string name="UpdateChecking">جارٍ البحث عن تحديثات…</string>
   <string name="UpdateUpToDate">أنت تستخدم أحدث إصدار.</string>
   <string name="UpdateCheckFailed">تعذّر البحث عن تحديثات. تحقق من اتصالك.</string>
+  <string name="UpdateDownloadFailed">تعذّر تنزيل التحديث. تحقق من اتصالك.</string>
   <string name="InviteText">مرحباً، أستخدم %1$s، تطبيق غير رسمي لTelegram على أندرويد. حمّله من هنا:\n%2$s</string>
   <string name="InviteTextCommonMany_one">مرحباً، أستخدم Tele Messenger (تطبيق غير رسمي لTelegram على أندرويد)، وكذلك %1$s من جهات اتصالنا الأخرى. حمّله من هنا: %2$s</string>
   <string name="InviteTextCommonMany_other">مرحباً، أستخدم Tele Messenger (تطبيق غير رسمي لTelegram على أندرويد)، وكذلك %1$s من جهات اتصالنا الأخرى. حمّله من هنا: %2$s</string>

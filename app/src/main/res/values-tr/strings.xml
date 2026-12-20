@@ -53,6 +53,7 @@
   <string name="UpdateChecking">Güncellemeler denetleniyor…</string>
   <string name="UpdateUpToDate">En son sürümü kullanıyorsunuz.</string>
   <string name="UpdateCheckFailed">Güncellemeler denetlenemedi. Bağlantınızı kontrol edin.</string>
+  <string name="UpdateDownloadFailed">Güncelleme indirilemedi. Bağlantınızı kontrol edin.</string>
   <string name="InviteText">Selam, Android için resmi olmayan bir Telegram istemcisi olan %1$s kullanıyorum. Buradan indir:\n%2$s</string>
   <string name="InviteTextCommonMany_one">Selam, Tele Messenger kullanıyorum (Android için resmi olmayan bir Telegram istemcisi) – diğer kişilerimizden %1$s kişi de kullanıyor. Buradan indir: %2$s</string>
   <string name="InviteTextCommonMany_other">Selam, Tele Messenger kullanıyorum (Android için resmi olmayan bir Telegram istemcisi) – diğer kişilerimizden %1$s kişi de kullanıyor. Buradan indir: %2$s</string>

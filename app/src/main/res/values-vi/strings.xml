@@ -53,6 +53,7 @@
   <string name="UpdateChecking">Đang kiểm tra cập nhật…</string>
   <string name="UpdateUpToDate">Bạn đang dùng phiên bản mới nhất.</string>
   <string name="UpdateCheckFailed">Không thể kiểm tra cập nhật. Hãy kiểm tra kết nối của bạn.</string>
+  <string name="UpdateDownloadFailed">Không thể tải xuống bản cập nhật. Hãy kiểm tra kết nối của bạn.</string>
   <string name="InviteText">Này, mình đang dùng %1$s, một ứng dụng Telegram không chính thức cho Android. Tải về tại đây:\n%2$s</string>
   <string name="InviteTextCommonMany_one">Này, mình đang dùng Tele Messenger (ứng dụng Telegram không chính thức cho Android) – và %1$s người liên hệ khác của chúng ta cũng vậy. Tải về tại đây: %2$s</string>
   <string name="InviteTextCommonMany_other">Này, mình đang dùng Tele Messenger (ứng dụng Telegram không chính thức cho Android) – và %1$s người liên hệ khác của chúng ta cũng vậy. Tải về tại đây: %2$s</string>
