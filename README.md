@@ -1,20 +1,35 @@
-# [Telegram X](https://play.google.com/store/apps/details?id=org.thunderdog.challegram) — a slick experimental Telegram client based on [TDLib](https://core.telegram.org/tdlib).
+# Tele Messenger — klien Telegram tidak resmi untuk Android
 
-![Telegram X](/images/feature.png)
+> **Pemberitahuan:** Tele Messenger adalah aplikasi **tidak resmi** dan **tidak berafiliasi, didukung, atau disetujui oleh Telegram FZ-LLC** maupun tim Telegram X. "Telegram" adalah merek dagang pemiliknya. Aplikasi ini memakai [Telegram API](https://core.telegram.org/api) dengan `api_id` sendiri dan tunduk pada [API Terms of Service](https://core.telegram.org/api/terms) Telegram.
+>
+> *Unofficial notice: Tele Messenger is an unofficial Telegram client, not affiliated with or endorsed by Telegram.*
 
-This is the complete source code and the build instructions for the official alternative Android client for the Telegram messenger, based on the [Telegram API](https://core.telegram.org/api) and the [MTProto](https://core.telegram.org/mtproto) secure protocol via [TDLib](https://github.com/TGX-Android/tdlib).
+Tele Messenger adalah fork dari [Telegram X](https://github.com/TGX-Android/Telegram-X) (berlisensi **GPL-3.0**) yang dibangun di atas [TDLib](https://core.telegram.org/tdlib). Seluruh kode sumber, termasuk perubahan di repo ini, tersedia di sini sesuai lisensi GPL-3.0.
 
-* [**Telegram X** on Google Play](http://play.google.com/store/apps/details?id=org.thunderdog.challegram) ([subscribe to beta](https://play.google.com/apps/testing/org.thunderdog.challegram))
-* [APKs and Build Info](https://t.me/tgx_log)
-* [Bot to verify APK hash](https://t.me/tgx_bot)
+## Fitur tambahan
 
-<details>
-<summary>Other sources</summary>
+* **Hidden Chats (Vault):** sembunyikan chat tertentu di perangkat, dibuka dengan PIN dan/atau sidik jari. Data vault dienkripsi (AES-GCM) dan hanya disimpan di perangkat. Tidak ada perubahan di server Telegram.
+* **Sembunyikan tab "All"** lewat satu pengaturan; mematikannya meminta PIN/sidik jari saat Vault aktif.
+* **Tombol gembok** di halaman depan untuk membuka chat tersembunyi.
+* **Update otomatis dari GitHub Releases**, termasuk tombol *Check for updates* di Pengaturan.
+* Ikon dan nama baru (Tele Messenger).
 
-* [**Telegram X** on Huawei AppGallery](https://appgallery.huawei.com/app/C101754199)
-* [**GitHub Releases**](https://github.com/TGX-Android/Telegram-X/releases)
+## Unduh dan pasang
 
-</details>
+1. Buka halaman [**Releases**](https://github.com/adjie007/tele-messenger/releases/latest) dan unduh APK `arm64-v8a`.
+2. Izinkan "pasang aplikasi dari sumber ini" saat diminta Android.
+3. Cocokkan SHA-256 yang tertera di catatan rilis dengan berkas yang Anda unduh.
+
+Pembaruan berikutnya bisa dicek dari dalam aplikasi: **Settings → Check for updates**.
+
+## Atribusi dan lisensi
+
+* Basis kode: [Telegram X](https://github.com/TGX-Android/Telegram-X) © 2014 (tgx-android@pm.me), GPL-3.0. Tautan ke channel, bot, dan toko aplikasi di bagian bawah dokumen ini milik proyek Telegram X, bukan proyek ini.
+* Lisensi lengkap: [LICENSE](LICENSE). Pustaka pihak ketiga: [docs/THIRDPARTY.md](docs/THIRDPARTY.md).
+* Keamanan dan pelaporan masalah: lihat [docs/SECURITY.md](docs/SECURITY.md) dan [Issues](https://github.com/adjie007/tele-messenger/issues).
+
+Dokumentasi di bawah ini berasal dari proyek Telegram X dan tetap berlaku untuk cara membangun dari sumber. Pada fork ini, build rilis dijalankan oleh [GitHub Actions](.github/workflows/release.yml).
+
 
 ## Build instructions
 
@@ -57,7 +72,7 @@ This is the complete source code and the build instructions for the official alt
 
 ### Building
 
-1. `$ git clone --recursive https://github.com/TGX-Android/Telegram-X tgx`
+1. `$ git clone --recursive https://github.com/adjie007/tele-messenger tgx`
 2. In case you forgot the `--recursive` flag, `cd` into `tgx` directory and run: `$ git submodule update --init --recursive`
 3. Open project via **[Android Studio](https://developer.android.com/studio/)** or build manually from the command line: `./gradlew assembleLatestDebug`
 4. If build fails, follow the instructions provided in the error message.
