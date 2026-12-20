@@ -3839,7 +3839,17 @@ public class Lang {
   }
 
   public static @Nullable TdApi.LanguagePackStringValueOrdinary queryTdlibStringValue (String key, @Nullable String languagePackId) {
-    return TdlibManager.instance().getStringValue(key, languagePackId != null ? languagePackId : packId());
+    return rebrandCloudString(TdlibManager.instance().getStringValue(key, languagePackId != null ? languagePackId : packId()));
+  }
+
+  /**
+   * Paket bahasa dari server Telegram masih menyebut "Telegram X"; di aplikasi ini namanya Tele Messenger.
+   */
+  private static @Nullable TdApi.LanguagePackStringValueOrdinary rebrandCloudString (@Nullable TdApi.LanguagePackStringValueOrdinary string) {
+    if (string == null || string.value == null || !string.value.contains("Telegram X")) {
+      return string;
+    }
+    return new TdApi.LanguagePackStringValueOrdinary(string.value.replace("Telegram X", "Tele Messenger"));
   }
 
   public static String normalizeLanguageCode (String languagePackId) {

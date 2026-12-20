@@ -1355,7 +1355,7 @@ public class SettingsController extends ViewController<Void> implements
     } else if (viewId == R.id.btn_privacySettings) {
       navigateTo(new SettingsPrivacyController(context, tdlib));
     } else if (viewId == R.id.btn_help) {
-      supportOpen = tdlib.ui().openSupport(this);
+      tdlib.ui().openUrl(this, "https://github.com/adjie007/tele-messenger/issues", new TdlibUi.UrlOpenParameters().disableInstantView());
     } else if (viewId == R.id.btn_stickerSettingsAndEmoji) {
       SettingsStickersAndEmojiController c = new SettingsStickersAndEmojiController(context, tdlib);
       c.setArguments(this);
