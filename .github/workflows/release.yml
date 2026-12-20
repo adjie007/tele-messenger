@@ -1,0 +1,140 @@
+name: Build & Release APK
+
+# Dipicu saat tag versi di-push (mis. v0.29.3.1842) atau manual dari tab Actions.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Buat GitHub Release (hanya jika dijalankan pada tag v*)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      ABI: arm64-v8a
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          lfs: true
+          fetch-depth: 1
+
+      - name: Check tag matches app version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          APP=$(scripts/read-property.sh version.properties version.app)
+          # Format tag: v<major>.<minor>.<patch>.<app>; bagian terakhir harus sama dengan version.app
+          if [ "${GITHUB_REF_NAME##*.}" != "$APP" ]; then
+            echo "Tag $GITHUB_REF_NAME tidak cocok dengan version.app=$APP di version.properties" >&2
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y nasm gcc clang make unzip wget
+
+      - name: Android SDK & NDK
+        run: |
+          export ANDROID_SDK_ROOT="$HOME/Android/Sdk"
+          scripts/setup-sdk.sh
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+
+      - name: Rust toolchain
+        run: |
+          command -v rustup >/dev/null || curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          export PATH="$HOME/.cargo/bin:$PATH"
+          scripts/setup-rust.sh
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          echo "RUST_DIR=$(rustup show home)" >> "$GITHUB_ENV"
+
+      - name: Prepare signing and config from secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: |
+          set -e
+          for v in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD GOOGLE_SERVICES_JSON TELEGRAM_API_ID TELEGRAM_API_HASH; do
+            if [ -z "${!v}" ]; then echo "Secret $v belum diisi" >&2; exit 1; fi
+          done
+          SEC="$RUNNER_TEMP/signing"; mkdir -p "$SEC"; chmod 700 "$SEC"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$SEC/tele-messenger.jks"
+          {
+            echo "keystore.file=$SEC/tele-messenger.jks"
+            echo "keystore.password=$KEYSTORE_PASSWORD"
+            echo "key.alias=$KEY_ALIAS"
+            echo "key.password=$KEY_PASSWORD"
+          } > "$SEC/keystore.properties"
+          printf '%s' "$GOOGLE_SERVICES_JSON" > "$SEC/google-services.json"
+          {
+            echo "sdk.dir=$ANDROID_SDK_ROOT"
+            echo "rust.dir=$RUST_DIR"
+            echo "keystore.file=$SEC/keystore.properties"
+            echo "google_services.file=$SEC/google-services.json"
+            echo "app.id=com.tele.messenger"
+            echo "app.name=Tele Messenger"
+            echo "app.download_url=https://github.com/${GITHUB_REPOSITORY}/releases/latest"
+            echo "app.sources_url=https://github.com/${GITHUB_REPOSITORY}"
+            echo "telegram.api_id=$TELEGRAM_API_ID"
+            echo "telegram.api_hash=$TELEGRAM_API_HASH"
+          } > local.properties
+          echo "SIGNING_DIR=$SEC" >> "$GITHUB_ENV"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build release APK
+        run: ./gradlew assembleLatestRelease -P"abi=$ABI" --console=plain
+
+      - name: Locate APK and checksum
+        id: apk
+        run: |
+          APK=$(ls app/build/outputs/apk/latest/release/*.apk | head -n 1)
+          echo "path=$APK" >> "$GITHUB_OUTPUT"
+          sha256sum "$APK" | tee "$APK.sha256"
+
+      - name: Remove secrets from runner
+        if: always()
+        run: rm -rf "$SIGNING_DIR" local.properties
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tele-messenger-apk
+          path: |
+            app/build/outputs/apk/latest/release/*.apk
+            app/build/outputs/apk/latest/release/*.sha256
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.publish)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SHA=$(cut -d' ' -f1 "${{ steps.apk.outputs.path }}.sha256")
+          gh release create "$GITHUB_REF_NAME" "${{ steps.apk.outputs.path }}" \
+            --title "Tele Messenger ${GITHUB_REF_NAME#v}" \
+            --notes "Dibangun otomatis oleh GitHub Actions. SHA-256: $SHA"
