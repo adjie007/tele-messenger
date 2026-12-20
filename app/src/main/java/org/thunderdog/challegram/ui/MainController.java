@@ -2033,7 +2033,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   public void fillMenuItems (int id, HeaderView header, LinearLayout menu) {
     if (id == R.id.menu_main) {
       header.addLockButton(menu);
-      vaultButton = header.addButton(menu, R.id.menu_btn_vault, R.drawable.baseline_lock_24, 49f, this, getHeaderIconColorId());
+      vaultButton = header.addButton(menu, R.id.menu_btn_vault, R.drawable.baseline_visibility_24, 49f, this, getHeaderIconColorId());
       updateVaultButton();
       header.addSearchButton(menu, this);
     } else if (id == R.id.menu_clear) {

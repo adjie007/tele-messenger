@@ -82,7 +82,7 @@ public class HiddenChatsSettingsController extends RecyclerViewController<Void>
     items.add(new ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL));
     items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
     if (vault.isVaultEnabled()) {
-      items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_vaultOpenVault, R.drawable.baseline_lock_24, R.string.VaultOpen));
+      items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_vaultOpenVault, R.drawable.baseline_visibility_24, R.string.VaultOpen));
       items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
     }
     items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_vaultEnabled, 0, R.string.VaultEnable));
