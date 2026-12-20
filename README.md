@@ -1,34 +1,32 @@
-# Tele Messenger — klien Telegram tidak resmi untuk Android
+# Tele Messenger — an unofficial Telegram client for Android
 
-> **Pemberitahuan:** Tele Messenger adalah aplikasi **tidak resmi** dan **tidak berafiliasi, didukung, atau disetujui oleh Telegram FZ-LLC** maupun tim Telegram X. "Telegram" adalah merek dagang pemiliknya. Aplikasi ini memakai [Telegram API](https://core.telegram.org/api) dengan `api_id` sendiri dan tunduk pada [API Terms of Service](https://core.telegram.org/api/terms) Telegram.
->
-> *Unofficial notice: Tele Messenger is an unofficial Telegram client, not affiliated with or endorsed by Telegram.*
+> **Notice:** Tele Messenger is an **unofficial** app. It is **not affiliated with, endorsed by, or supported by Telegram FZ-LLC** or the Telegram X team. "Telegram" is a trademark of its respective owner. The app uses the [Telegram API](https://core.telegram.org/api) with its own `api_id` and is subject to Telegram's [API Terms of Service](https://core.telegram.org/api/terms).
 
-Tele Messenger adalah fork dari [Telegram X](https://github.com/TGX-Android/Telegram-X) (berlisensi **GPL-3.0**) yang dibangun di atas [TDLib](https://core.telegram.org/tdlib). Seluruh kode sumber, termasuk perubahan di repo ini, tersedia di sini sesuai lisensi GPL-3.0.
+Tele Messenger is a fork of [Telegram X](https://github.com/TGX-Android/Telegram-X) (licensed under **GPL-3.0**), built on top of [TDLib](https://core.telegram.org/tdlib). All source code, including the changes in this repository, is published here under the GPL-3.0 license.
 
-## Fitur tambahan
+## Additional features
 
-* **Hidden Chats (Vault):** sembunyikan chat tertentu di perangkat, dibuka dengan PIN dan/atau sidik jari. Data vault dienkripsi (AES-GCM) dan hanya disimpan di perangkat. Tidak ada perubahan di server Telegram.
-* **Sembunyikan tab "All"** lewat satu pengaturan; mematikannya meminta PIN/sidik jari saat Vault aktif.
-* **Tombol gembok** di halaman depan untuk membuka chat tersembunyi.
-* **Update otomatis dari GitHub Releases**, termasuk tombol *Check for updates* di Pengaturan.
-* Ikon dan nama baru (Tele Messenger).
+* **Hidden Chats (Vault):** hide selected chats on the device and unlock them with a PIN and/or fingerprint. Vault data is encrypted (AES-GCM) and stored only on the device. Nothing changes on Telegram's servers.
+* **Hide the "All" tab** with a single setting; turning it off asks for the PIN/fingerprint while the Vault is enabled.
+* **Lock button** on the main screen to open hidden chats.
+* **Automatic updates from GitHub Releases**, including a *Check for updates* button in Settings.
+* New name and icon (Tele Messenger).
 
-## Unduh dan pasang
+## Download and install
 
-1. Buka halaman [**Releases**](https://github.com/adjie007/tele-messenger/releases/latest) dan unduh APK `arm64-v8a`.
-2. Izinkan "pasang aplikasi dari sumber ini" saat diminta Android.
-3. Cocokkan SHA-256 yang tertera di catatan rilis dengan berkas yang Anda unduh.
+1. Open the [**Releases**](https://github.com/adjie007/tele-messenger/releases/latest) page and download the `arm64-v8a` APK.
+2. Allow installing apps from this source when Android asks.
+3. Compare the SHA-256 in the release notes with the file you downloaded.
 
-Pembaruan berikutnya bisa dicek dari dalam aplikasi: **Settings → Check for updates**.
+Later updates can be checked from inside the app: **Settings → Check for updates**.
 
-## Atribusi dan lisensi
+## Attribution and license
 
-* Basis kode: [Telegram X](https://github.com/TGX-Android/Telegram-X) © 2014 (tgx-android@pm.me), GPL-3.0. Tautan ke channel, bot, dan toko aplikasi di bagian bawah dokumen ini milik proyek Telegram X, bukan proyek ini.
-* Lisensi lengkap: [LICENSE](LICENSE). Pustaka pihak ketiga: [docs/THIRDPARTY.md](docs/THIRDPARTY.md).
-* Keamanan dan pelaporan masalah: lihat [docs/SECURITY.md](docs/SECURITY.md) dan [Issues](https://github.com/adjie007/tele-messenger/issues).
+* Code base: [Telegram X](https://github.com/TGX-Android/Telegram-X) © 2014 (tgx-android@pm.me), GPL-3.0. The links to channels, bots and app stores further down in this document belong to the Telegram X project, not to this one.
+* Full license: [LICENSE](LICENSE). Third-party libraries: [docs/THIRDPARTY.md](docs/THIRDPARTY.md).
+* Security and issue reporting: see [docs/SECURITY.md](docs/SECURITY.md) and [Issues](https://github.com/adjie007/tele-messenger/issues).
 
-Dokumentasi di bawah ini berasal dari proyek Telegram X dan tetap berlaku untuk cara membangun dari sumber. Pada fork ini, build rilis dijalankan oleh [GitHub Actions](.github/workflows/release.yml).
+The documentation below comes from the Telegram X project and still applies to building from source. In this fork, release builds are run by [GitHub Actions](.github/workflows/release.yml).
 
 
 ## Build instructions
