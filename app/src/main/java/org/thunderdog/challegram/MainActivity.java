@@ -1416,6 +1416,10 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
       return null;
     }
     if (restore.restoreInstanceState(in, keyPrefix)) {
+      if (restore.getChatId() != 0 && tdlib.vault().isHidden(restore.getChatId())) {
+        // Screens of chats hidden in the Vault are not restored: opening them needs the PIN
+        return null;
+      }
       if (!(restore instanceof PasscodeController) && restore.getChatId() != 0 && tdlib.hasPasscode(restore.getChatId())) {
         if (restore instanceof MessagesController) {
           PasscodeController c = new PasscodeController(context, tdlib);

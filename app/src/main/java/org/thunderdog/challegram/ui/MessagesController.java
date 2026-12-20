@@ -2348,6 +2348,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
   @Override
   public boolean saveInstanceState (Bundle outState, String keyPrefix) {
     Arguments args = getArguments();
+    if (args != null && args.chat != null && tdlib.vault().isHidden(args.chat.id)) {
+      // A chat hidden in the Vault is never saved, so it can't come back without the PIN
+      return false;
+    }
     if (args != null) {
       super.saveInstanceState(outState, keyPrefix);
       outState.putInt(keyPrefix + "type", args.constructor);
@@ -4161,7 +4165,11 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   @Override
   public final boolean shouldDisallowScreenshots () {
-    return !Config.ENABLE_TEST_HOOKS && ((chat != null && (isSecretChat() || chat.hasProtectedContent || manager.hasVisibleProtectedContent())) || super.shouldDisallowScreenshots());
+    return !Config.ENABLE_TEST_HOOKS && ((chat != null && (isSecretChat() || chat.hasProtectedContent || manager.hasVisibleProtectedContent() || isVaultScreenshotProtected())) || super.shouldDisallowScreenshots());
+  }
+
+  private boolean isVaultScreenshotProtected () {
+    return chat != null && tdlib.vault().isHidden(chat.id) && tdlib.vault().settings().isScreenshotProtectEnabled();
   }
 
   @Override
