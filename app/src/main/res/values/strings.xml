@@ -4963,6 +4963,9 @@
   <string name="AutoUpdatePrompt">Prompt when available</string>
   <string name="InstallBetas">Install beta versions</string>
   <string name="CheckForUpdates">Check for updates</string>
+  <string name="UpdateChecking">Checking for updates…</string>
+  <string name="UpdateUpToDate">You are using the latest version.</string>
+  <string name="UpdateCheckFailed">Could not check for updates. Check your connection.</string>
   <string name="InstallUpdate">Install an update</string>
   <string name="CheckingForUpdates">Checking for updates…</string>
   <string name="DownloadUpdateSize">Download update (%1$s)</string>

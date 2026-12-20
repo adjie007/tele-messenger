@@ -628,9 +628,47 @@ public class AppUpdater implements
     return false;
   }
 
+  private boolean githubManualCheck;
+
+  /** Pemeriksaan manual dari Pengaturan: abaikan jeda 30 menit dan beri tahu hasilnya lewat toast. */
+  public void checkForUpdatesManually () {
+    switch (state) {
+      case State.CHECKING:
+        UI.showToast(Lang.getString(R.string.UpdateChecking), android.widget.Toast.LENGTH_SHORT);
+        break;
+      case State.DOWNLOADING:
+        break;
+      case State.AVAILABLE:
+        if (flowType == FlowType.GITHUB) {
+          downloadUpdate();
+        } else {
+          checkForUpdates();
+        }
+        break;
+      case State.READY_TO_INSTALL:
+        installUpdate();
+        break;
+      default:
+        githubLastCheckTime = 0;
+        githubManualCheck = true;
+        UI.showToast(Lang.getString(R.string.UpdateChecking), android.widget.Toast.LENGTH_SHORT);
+        checkForUpdates();
+        break;
+    }
+  }
+
+  private void onGithubCheckFinished (boolean failed) {
+    onUpdateUnavailable();
+    if (githubManualCheck) {
+      githubManualCheck = false;
+      UI.showToast(Lang.getString(failed ? R.string.UpdateCheckFailed : R.string.UpdateUpToDate), android.widget.Toast.LENGTH_LONG);
+    }
+  }
+
   private void checkForGithubUpdates () {
     long now = android.os.SystemClock.elapsedRealtime();
     if (githubLastCheckTime != 0 && now - githubLastCheckTime < GITHUB_CHECK_INTERVAL_MS) {
+      githubManualCheck = false;
       return;
     }
     githubLastCheckTime = now;
@@ -643,7 +681,7 @@ public class AppUpdater implements
         c.setReadTimeout(15000);
         c.setRequestProperty("Accept", "application/vnd.github+json");
         if (c.getResponseCode() != 200) {
-          UI.post(this::onUpdateUnavailable);
+          UI.post(() -> onGithubCheckFinished(true));
           return;
         }
         StringBuilder sb = new StringBuilder();
@@ -657,7 +695,7 @@ public class AppUpdater implements
         JSONObject release = new JSONObject(sb.toString());
         String tag = release.optString("tag_name", "");
         if (!isNewerVersion(parseVersion(tag), parseVersion(BuildConfig.VERSION_NAME))) {
-          UI.post(this::onUpdateUnavailable);
+          UI.post(() -> onGithubCheckFinished(false));
           return;
         }
         String abi = android.os.Build.SUPPORTED_ABIS.length > 0 ? android.os.Build.SUPPORTED_ABIS[0] : "";
@@ -682,7 +720,7 @@ public class AppUpdater implements
           size = fallbackSize;
         }
         if (StringUtils.isEmpty(url)) {
-          UI.post(this::onUpdateUnavailable);
+          UI.post(() -> onGithubCheckFinished(false));
           return;
         }
         final String finalUrl = url;
@@ -695,7 +733,7 @@ public class AppUpdater implements
         });
       } catch (Throwable t) {
         Log.e("Unable to check GitHub updates", t);
-        UI.post(this::onUpdateUnavailable);
+        UI.post(() -> onGithubCheckFinished(true));
       } finally {
         if (c != null) c.disconnect();
       }

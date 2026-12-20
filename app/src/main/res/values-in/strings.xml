@@ -50,4 +50,7 @@
   <string name="VaultUnhideChat">Tampilkan lagi</string>
   <string name="VaultHiddenChatsEmpty">Belum ada chat tersembunyi</string>
   <string name="VaultChatsEmpty">Belum ada chat</string>
+  <string name="UpdateChecking">Memeriksa pembaruan…</string>
+  <string name="UpdateUpToDate">Anda sudah memakai versi terbaru.</string>
+  <string name="UpdateCheckFailed">Gagal memeriksa pembaruan. Periksa koneksi Anda.</string>
 </resources>
