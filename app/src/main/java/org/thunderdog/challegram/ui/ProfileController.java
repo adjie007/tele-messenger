@@ -665,6 +665,8 @@ public class ProfileController extends ViewController<ProfileController.Args> im
       boolean hidden = tdlib.vault().isHidden(chatId);
       ids.append(hidden ? R.id.btn_unhideChat : R.id.btn_hideChat);
       strings.append(hidden ? R.string.VaultUnhideChat : R.string.VaultHideChat);
+      ids.append(R.id.btn_exportChat);
+      strings.append(R.string.ExportChat);
     }
 
     showMore(ids.get(), strings.get(), 0);
@@ -708,6 +710,8 @@ public class ProfileController extends ViewController<ProfileController.Args> im
       boolean hidden = tdlib.vault().isHidden(chatId);
       ids.append(hidden ? R.id.btn_unhideChat : R.id.btn_hideChat);
       strings.append(hidden ? R.string.VaultUnhideChat : R.string.VaultHideChat);
+      ids.append(R.id.btn_exportChat);
+      strings.append(R.string.ExportChat);
     }
 
     if (ids.size() > 0) {
@@ -727,6 +731,12 @@ public class ProfileController extends ViewController<ProfileController.Args> im
       long chatId = getChatId();
       if (chatId != 0) {
         org.thunderdog.challegram.vault.VaultUi.hideChats(this, tdlib, new long[] { chatId }, null);
+      }
+      return;
+    } else if (id == R.id.btn_exportChat) {
+      long chatId = getChatId();
+      if (chatId != 0) {
+        org.thunderdog.challegram.export.ChatExporter.start(this, tdlib, chatId);
       }
       return;
     } else if (id == R.id.btn_unhideChat) {

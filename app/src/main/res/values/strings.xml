@@ -6175,4 +6175,13 @@
   <string name="VaultHiddenChatsEmpty">No hidden chats yet</string>
   <string name="VaultChatsEmpty">No chats yet</string>
 
+  <string name="ExportChat">Export chat</string>
+  <string name="ExportStarted">Exporting chat to a ZIP file. Progress is shown in the notification.</string>
+  <string name="ExportAlreadyRunning">Another export is already running.</string>
+  <string name="ExportProgress">%1$d messages, %2$d files</string>
+  <string name="ExportDone">Export finished: %1$d messages, %2$d files. Tap to share or save.</string>
+  <string name="ExportSkipped">%1$d files could not be downloaded.</string>
+  <string name="ExportFailed">Export failed. Try again.</string>
+  <string name="ExportFileMissing">file not available</string>
+  <string name="ExportExportedAt">Exported</string>
 </resources>

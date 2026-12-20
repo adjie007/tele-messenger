@@ -1491,6 +1491,7 @@
   <item type="id" name="btn_vaultNotifyDisguised" />
   <item type="id" name="btn_vaultNotifyNormal" />
   <item type="id" name="btn_hideChat" />
+  <item type="id" name="btn_exportChat" />
   <item type="id" name="btn_unhideChat" />
   <item type="id" name="more_btn_hideChats" />
   <item type="id" name="btn_vaultPinDone" />

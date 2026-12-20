@@ -7,5 +7,6 @@
   <external-path name="miui" path="MIUI/ringtone/" />
   <files-path name="ringtones" path="ringtones/" />
   <cache-path name="updates" path="updates/" />
+  <cache-path name="exports" path="exports/" />
 
 </paths>
