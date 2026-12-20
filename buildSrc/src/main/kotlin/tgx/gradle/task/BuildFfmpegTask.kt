@@ -226,8 +226,8 @@ abstract class BuildFfmpegTask : BuildNativeLibraryTask() {
 
       PATH to arrayOf(
         msys2Path(msys2Dir),
-        msys2Dir.get().asFile.resolve("ucrt64/bin").absolutePath,
-        msys2Dir.get().asFile.resolve("mingw64/bin").absolutePath,
+        msys2Dir.orNull?.asFile?.resolve("ucrt64/bin")?.absolutePath,
+        msys2Dir.orNull?.asFile?.resolve("mingw64/bin")?.absolutePath,
         requireDir(
           prebuilt.resolve("bin")
         ).absolutePath,

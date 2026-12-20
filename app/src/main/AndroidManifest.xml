@@ -114,6 +114,10 @@
     <package android:name="com.bignox.app" />
     <package android:name="com.vphone.launcher" />
     <intent>
+      <action android:name="android.intent.action.INSTALL_PACKAGE" />
+      <data android:mimeType="application/vnd.android.package-archive" />
+    </intent>
+    <intent>
       <action android:name="com.google.android.youtube.api.service.START" />
     </intent>
     <intent>

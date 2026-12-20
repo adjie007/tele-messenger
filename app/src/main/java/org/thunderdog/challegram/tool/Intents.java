@@ -423,7 +423,7 @@ public class Intents {
         }
       }
 
-      if (intent.resolveActivity(pm) != null) {
+      if (isApk || intent.resolveActivity(pm) != null) {
         UI.startActivity(intent);
         return true;
       }

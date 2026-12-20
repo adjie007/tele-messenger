@@ -138,8 +138,8 @@ abstract class BuildLibvpxTask : BuildNativeLibraryTask() {
       PATH to arrayOf(
         readelfDir?.absolutePath,
         msys2Path(msys2Dir),
-        msys2Dir.get().asFile.resolve("ucrt64/bin").absolutePath,
-        msys2Dir.get().asFile.resolve("mingw64/bin").absolutePath,
+        msys2Dir.orNull?.asFile?.resolve("ucrt64/bin")?.absolutePath,
+        msys2Dir.orNull?.asFile?.resolve("mingw64/bin")?.absolutePath,
         requireDir(
           prebuilt.resolve("bin")
         ).absolutePath,
