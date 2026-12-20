@@ -176,6 +176,15 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
 
   private final VaultManager.VaultListener vaultListener = new VaultManager.VaultListener() {
     @Override
+    public void onVaultStateChanged () {
+      runOnUiThreadOptional(() -> {
+        if (!isDestroyed()) {
+          updateVaultButton();
+        }
+      });
+    }
+
+    @Override
     public void onVaultSettingsChanged () {
       runOnUiThreadOptional(() -> {
         if (isDestroyed()) {
@@ -189,9 +198,17 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   };
   private android.view.View vaultButton;
 
+  private int vaultButtonIcon () {
+    return tdlib.vault().isUnlocked() ? R.drawable.baseline_visibility_24 : R.drawable.baseline_visibility_off_24;
+  }
+
   private void updateVaultButton () {
     if (vaultButton != null) {
       vaultButton.setVisibility(tdlib.vault().isVaultEnabled() ? View.VISIBLE : View.GONE);
+      if (vaultButton instanceof org.thunderdog.challegram.navigation.HeaderButton) {
+        // Mata dicoret = Brankas terkunci; mata terbuka = Brankas sedang terbuka.
+        ((org.thunderdog.challegram.navigation.HeaderButton) vaultButton).setImageResource(vaultButtonIcon());
+      }
     }
     checkHeaderMargins();
   }
@@ -2033,7 +2050,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   public void fillMenuItems (int id, HeaderView header, LinearLayout menu) {
     if (id == R.id.menu_main) {
       header.addLockButton(menu);
-      vaultButton = header.addButton(menu, R.id.menu_btn_vault, R.drawable.baseline_visibility_24, 49f, this, getHeaderIconColorId());
+      vaultButton = header.addButton(menu, R.id.menu_btn_vault, vaultButtonIcon(), 49f, this, getHeaderIconColorId());
       updateVaultButton();
       header.addSearchButton(menu, this);
     } else if (id == R.id.menu_clear) {
