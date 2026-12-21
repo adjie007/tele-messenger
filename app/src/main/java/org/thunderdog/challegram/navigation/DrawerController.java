@@ -292,6 +292,7 @@ public class DrawerController extends ViewController<Void> implements
       headerView.getExpanderView().setExpanded(true, false);
     }
 
+    items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_hiddenChats, R.drawable.baseline_visibility_off_24, R.string.VaultTitle));
     items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_contacts, R.drawable.baseline_perm_contact_calendar_24, R.string.Contacts));
     if (Settings.instance().chatFoldersEnabled()) {
       items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_calls, R.drawable.baseline_call_24, R.string.Calls));
@@ -891,6 +892,8 @@ public class DrawerController extends ViewController<Void> implements
         needAnimationDelay = true;
         account.context().changePreferredAccountId(account.id, TdlibManager.SWITCH_REASON_USER_CLICK);
       }
+    } else if (viewId == R.id.btn_hiddenChats) {
+      openHiddenChats();
     } else if (viewId == R.id.btn_contacts) {
       openContacts();
       // openEmptyChat();
@@ -1033,6 +1036,18 @@ public class DrawerController extends ViewController<Void> implements
 
   private void openSettings () {
     openController(new SettingsController(context, context.currentTdlib()));
+  }
+
+  private void openHiddenChats () {
+    final org.thunderdog.challegram.telegram.Tdlib tdlib = context.currentTdlib();
+    close(0f, () -> {
+      ViewController<?> parent = context.navigation().getCurrentStackItem();
+      if (parent != null) {
+        org.thunderdog.challegram.vault.VaultUi.openVault(parent, tdlib, () ->
+          parent.navigateTo(new org.thunderdog.challegram.vault.HiddenChatsController(context, tdlib))
+        );
+      }
+    });
   }
 
   private void openContacts () {

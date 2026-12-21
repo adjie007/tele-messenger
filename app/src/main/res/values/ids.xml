@@ -69,6 +69,7 @@
   <item type="id" name="menu_btn_more" />
   <item type="id" name="menu_btn_lock" />
   <item type="id" name="menu_btn_vault" />
+  <item type="id" name="btn_hiddenChats" />
   <item type="id" name="menu_btn_search" />
   <item type="id" name="menu_btn_clear" />
   <item type="id" name="menu_btn_stopwatch" />
