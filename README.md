@@ -1,5 +1,7 @@
 # Tele Messenger — an unofficial Telegram client for Android
 
+![Tele Messenger](branding/tele-messenger-icon.svg)
+
 > **Notice:** Tele Messenger is an **unofficial** app. It is **not affiliated with, endorsed by, or supported by Telegram FZ-LLC** or the Telegram X team. "Telegram" is a trademark of its respective owner. The app uses the [Telegram API](https://core.telegram.org/api) with its own `api_id` and is subject to Telegram's [API Terms of Service](https://core.telegram.org/api/terms).
 
 Tele Messenger is a fork of [Telegram X](https://github.com/TGX-Android/Telegram-X) (licensed under **GPL-3.0**), built on top of [TDLib](https://core.telegram.org/tdlib). All source code, including the changes in this repository, is published here under the GPL-3.0 license.

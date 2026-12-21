@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14B8A6"/>
+      <stop offset="1" stop-color="#0F5E57"/>
+    </linearGradient>
+  </defs>
+  <!-- Latar squircle; area di luar bentuk ini transparan -->
+  <rect width="108" height="108" rx="30" ry="30" fill="url(#bg)"/>
+  <!-- Bubble chat -->
+  <path fill="#FFFFFF" d="M42,28 H66 A14,14 0 0 1 80,42 V58 A14,14 0 0 1 66,72 H48 L35,82 L37,71 A14,14 0 0 1 28,58 V42 A14,14 0 0 1 42,28 Z"/>
+  <!-- Huruf T -->
+  <path fill="#0F766E" d="M43,35 H65 A3,3 0 0 1 68,38 V40 A3,3 0 0 1 65,43 H58 V62 A3,3 0 0 1 55,65 H53 A3,3 0 0 1 50,62 V43 H43 A3,3 0 0 1 40,40 V38 A3,3 0 0 1 43,35 Z"/>
+</svg>
