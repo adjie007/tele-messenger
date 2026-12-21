@@ -1176,9 +1176,6 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       if (Passcode.instance().isEnabled()) {
         menuWidth += Screen.dp(48f);
       }
-      if (tdlib.vault().isVaultEnabled()) {
-        menuWidth += Screen.dp(49f);
-      }
       if (Lang.rtl()) {
         paddingLeft = menuWidth;
         paddingRight = Screen.dp(44f);
