@@ -192,7 +192,8 @@ public final class VaultBiometric {
       callback.onBiometricAuthInvalidated();
       return;
     } catch (GeneralSecurityException | java.io.IOException e) {
-      callback.onBiometricAuthInvalidated();
+      // Not proof that the fingerprint changed: fall back to PIN and keep the key and the setting.
+      callback.onBiometricAuthError(false);
       return;
     } catch (Throwable t) {
       callback.onBiometricAuthError(false);
