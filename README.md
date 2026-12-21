@@ -8,9 +8,12 @@ Tele Messenger is a fork of [Telegram X](https://github.com/TGX-Android/Telegram
 
 * **Hidden Chats (Vault):** hide selected chats on the device and unlock them with a PIN and/or fingerprint. Vault data is encrypted (AES-GCM) and stored only on the device. Nothing changes on Telegram's servers.
 * **Hide the "All" tab** with a single setting; turning it off asks for the PIN/fingerprint while the Vault is enabled.
-* **Lock button** on the main screen to open hidden chats.
+* **Hidden Chats menu item** in the side menu, above Contacts, to open the Vault.
+* **Chat export** to HTML with media, shared as a ZIP.
 * **Automatic updates from GitHub Releases**, including a *Check for updates* button in Settings.
 * New name and icon (Tele Messenger).
+
+Some flows still need testing on a real device with a logged-in account; see [RENCANA-FITUR-HIDDEN-CHAT.md](../RENCANA-FITUR-HIDDEN-CHAT.md) (section 13.6).
 
 ## Download and install
 
@@ -19,6 +22,37 @@ Tele Messenger is a fork of [Telegram X](https://github.com/TGX-Android/Telegram
 3. Compare the SHA-256 in the release notes with the file you downloaded.
 
 Later updates can be checked from inside the app: **Settings → Check for updates**.
+
+## Telegram API compliance
+
+This project follows the [Telegram API Terms of Service](https://core.telegram.org/api/terms):
+
+* **Own API credentials (2.1):** anyone distributing a build must use their own `api_id` / `api_hash` from <https://my.telegram.org/apps>.
+* **Transparency (2.2):** the app states that it uses the Telegram API and belongs to the Telegram ecosystem.
+* **Naming (2.3):** the app is named **Tele Messenger** and the word "Telegram" is not part of its title.
+* **Logo (2.4):** the official Telegram logo is not used in the app, icons or repository.
+* **Core behaviour (1.3–1.4):** read receipts, online status, typing status and self-destructing content are not altered.
+* **Privacy (1.1, 1.5):** Vault data stays on the device and nothing is sent anywhere except Telegram's servers. No data is used for AI training or scraping.
+* **Monetization (3):** there is no advertising or monetization in the app.
+
+## Releases and auto-update
+
+Every APK build on GitHub is a release with a new tag. Do not build through a manual `workflow_dispatch` run, because it produces only an artifact and no GitHub Release.
+
+1. Increase `version.app` in `version.properties` by 1.
+2. Commit, then create the tag `v0.29.3.<version.app>`. The last number must equal `version.app`, or the workflow fails at *Check tag matches app version*.
+3. Push straight to `main`, with no branch: `git push tele HEAD:main <tag>`. The tag push starts [release.yml](.github/workflows/release.yml), which builds the APK and publishes a GitHub Release with the SHA-256.
+4. Push only to the `tele` remote (`adjie007/tele-messenger`), never to `origin` (upstream Telegram X).
+
+The app reads `releases/latest`, compares `tag_name` with the installed version, downloads the APK for the device ABI and installs it. Updates install only over a build signed with the same certificate, so keep the keystore the same.
+
+## Credentials
+
+Do not commit `api_hash`, signing keys or `google-services.json`. Register your own application at <https://my.telegram.org/apps> and store these as GitHub Secrets; the release workflow writes them into the build:
+
+* `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`
+* `GOOGLE_SERVICES_JSON`
+* `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`
 
 ## Attribution and license
 
