@@ -13,7 +13,7 @@ Tele Messenger is a fork of [Telegram X](https://github.com/TGX-Android/Telegram
 * **Automatic updates from GitHub Releases**, including a *Check for updates* button in Settings.
 * New name and icon (Tele Messenger).
 
-Some flows still need testing on a real device with a logged-in account; see [RENCANA-FITUR-HIDDEN-CHAT.md](../RENCANA-FITUR-HIDDEN-CHAT.md) (section 13.6).
+Some flows still need testing on a real device with a logged-in account.
 
 ## Download and install
 
