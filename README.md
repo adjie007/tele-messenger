@@ -17,17 +17,11 @@ Tele Messenger is a fork of [Telegram X](https://github.com/TGX-Android/Telegram
 * **Automatic updates from GitHub Releases**, including a *Check for updates* button in Settings.
 * New name and icon (Tele Messenger).
 
-## Known issues
-
-* On some phones the app can close when a video call is received. The cause is not found yet.
-* The video sometimes does not appear during a video call.
-* Releases 0.29.3.1852 and 0.29.3.1853 close when the screen of a video call opens. This is fixed in 0.29.3.1854.
-
 Some flows still need testing on a real device with a logged-in account.
 
 ## Download and install
 
-1. Open the [**Releases**](https://github.com/adjie007/tele-messenger/releases/latest) page and download the `arm64-v8a` APK. For calls, use 0.29.3.1854 or newer on both phones.
+1. Open the [**Releases**](https://github.com/adjie007/tele-messenger/releases/latest) page and download the `arm64-v8a` APK.
 2. Allow installing apps from this source when Android asks.
 3. Compare the SHA-256 in the release notes with the file you downloaded.
 
