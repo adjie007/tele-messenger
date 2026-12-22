@@ -34,6 +34,7 @@
 #include <platform/android/AndroidInterface.h>
 #include <platform/android/AndroidContext.h>
 
+#include <map>
 #include <utility>
 #include <jni.h>
 
@@ -900,12 +901,19 @@ JNI_OBJECT_FUNC(void, voip_TgCallsController, destroyInstance, jlong ptr) {
   });
 }
 
-// Group calls (voice only)
+// Group calls
 
 #ifndef DISABLE_TGCALLS
 struct GroupCallContext {
   std::unique_ptr<tgcalls::GroupInstanceCustomImpl> instance;
   std::shared_ptr<JniWrapper> javaController;
+  // Created on the first use of the camera, and kept until the end of the call
+  std::shared_ptr<tgcalls::VideoCaptureInterface> videoCapture;
+  // Videos being collected for the next request
+  std::vector<tgcalls::VideoChannelDescription> pendingChannels;
+  // tgcalls keeps only weak references to the sinks
+  std::map<std::string, std::shared_ptr<webrtc::VideoSinkInterface<webrtc::VideoFrame>>> videoSinks;
+  std::map<std::string, std::shared_ptr<webrtc::VideoSinkInterface<webrtc::VideoFrame>>> pendingSinks;
 };
 
 // Descriptions of audio are answered at once, there is nothing to cancel
@@ -927,6 +935,7 @@ JNI_OBJECT_FUNC(jlong, voip_GroupCallController, newInstance) {
   descriptor.threads = tgcalls::StaticThreads::getThreads();
   descriptor.config.need_log = false;
   descriptor.initialEnableNoiseSuppression = true;
+  descriptor.videoContentType = tgcalls::VideoContentType::Generic;
   descriptor.networkStateUpdated = [javaController](tgcalls::GroupNetworkState state) {
     bool isConnected = state.isConnected;
     javaController->runSafely([javaController, isConnected](JNIEnv *env) {
@@ -1002,6 +1011,90 @@ JNI_OBJECT_FUNC(void, voip_GroupCallController, updateMuted, jlong ptr, jboolean
   if (context != nullptr) {
     context->instance->setIsMuted(jMuted == JNI_TRUE);
   }
+#endif
+}
+
+JNI_OBJECT_FUNC(void, voip_GroupCallController, updateVideoEnabled, jlong ptr, jboolean jEnabled) {
+#ifndef DISABLE_TGCALLS
+  auto context = jni::jlong_to_ptr<GroupCallContext *>(ptr);
+  if (context == nullptr) {
+    return;
+  }
+  if (jEnabled == JNI_TRUE) {
+    if (context->videoCapture == nullptr) {
+      auto platformContext = std::make_shared<tgcalls::AndroidContext>(env, nullptr, nullptr, false);
+      if (env->ExceptionCheck()) {
+        return;
+      }
+      context->videoCapture = tgcalls::VideoCaptureInterface::Create(
+        tgcalls::StaticThreads::getThreads(), "front", false, platformContext
+      );
+    }
+    context->videoCapture->setState(tgcalls::VideoState::Active);
+    context->instance->setVideoCapture(context->videoCapture);
+  } else if (context->videoCapture != nullptr) {
+    context->videoCapture->setState(tgcalls::VideoState::Inactive);
+    context->instance->setVideoCapture(nullptr);
+  }
+#endif
+}
+
+JNI_OBJECT_FUNC(void, voip_GroupCallController, addVideoChannel,
+         jlong ptr, jstring jEndpointId, jint jAudioSourceId, jlong jUserId,
+         jobjectArray jSemantics, jobjectArray jSourceIds, jobject jSink) {
+#ifndef DISABLE_TGCALLS
+  auto context = jni::jlong_to_ptr<GroupCallContext *>(ptr);
+  if (context == nullptr) {
+    return;
+  }
+  tgcalls::VideoChannelDescription channel;
+  channel.endpointId = jni::from_jstring(env, jEndpointId);
+  channel.audioSsrc = (uint32_t) jAudioSourceId;
+  channel.userId = (int64_t) jUserId;
+  channel.minQuality = tgcalls::VideoChannelDescription::Quality::Thumbnail;
+  channel.maxQuality = tgcalls::VideoChannelDescription::Quality::Medium;
+  jsize groupCount = env->GetArrayLength(jSemantics);
+  for (jsize i = 0; i < groupCount; i++) {
+    auto jName = (jstring) env->GetObjectArrayElement(jSemantics, i);
+    auto jIds = (jintArray) env->GetObjectArrayElement(jSourceIds, i);
+    tgcalls::MediaSsrcGroup group;
+    group.semantics = jni::from_jstring(env, jName);
+    jsize idCount = env->GetArrayLength(jIds);
+    std::vector<jint> ids(idCount);
+    env->GetIntArrayRegion(jIds, 0, idCount, ids.data());
+    for (jint id : ids) {
+      group.ssrcs.push_back((uint32_t) id);
+    }
+    channel.ssrcGroups.push_back(std::move(group));
+    env->DeleteLocalRef(jName);
+    env->DeleteLocalRef(jIds);
+  }
+  auto existing = context->videoSinks.find(channel.endpointId);
+  if (existing != context->videoSinks.end()) {
+    context->pendingSinks[channel.endpointId] = existing->second;
+  } else if (jSink != nullptr) {
+    context->pendingSinks[channel.endpointId] = webrtc::JavaToNativeVideoSink(env, jSink);
+  }
+  context->pendingChannels.push_back(std::move(channel));
+#endif
+}
+
+JNI_OBJECT_FUNC(void, voip_GroupCallController, commitVideoChannels, jlong ptr) {
+#ifndef DISABLE_TGCALLS
+  auto context = jni::jlong_to_ptr<GroupCallContext *>(ptr);
+  if (context == nullptr) {
+    return;
+  }
+  // A sink is attached once, when its video is requested for the first time
+  for (const auto &entry : context->pendingSinks) {
+    if (context->videoSinks.find(entry.first) == context->videoSinks.end()) {
+      context->instance->addIncomingVideoOutput(entry.first, entry.second);
+    }
+  }
+  context->instance->setRequestedVideoChannels(std::move(context->pendingChannels));
+  context->pendingChannels.clear();
+  context->videoSinks = std::move(context->pendingSinks);
+  context->pendingSinks.clear();
 #endif
 }
 

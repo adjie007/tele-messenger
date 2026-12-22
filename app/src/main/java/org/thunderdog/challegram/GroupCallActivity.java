@@ -9,6 +9,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -19,14 +20,20 @@ import org.thunderdog.challegram.core.Lang;
 import org.thunderdog.challegram.service.GroupCallService;
 import org.thunderdog.challegram.tool.Screen;
 
+import tgx.flavor.Flavor;
+
 /** Screen of the voice chat of a group. The call itself lives in GroupCallService */
 public class GroupCallActivity extends Activity {
   public static final String EXTRA_ACCOUNT_ID = "account_id";
   public static final String EXTRA_GROUP_CALL_ID = "group_call_id";
   public static final String EXTRA_CHAT_ID = "chat_id";
 
+  private static final int REQUEST_MICROPHONE = 1;
+  private static final int REQUEST_CAMERA = 2;
+
   private TextView titleView, stateView, listView;
-  private Button muteButton;
+  private Button muteButton, cameraButton, switchButton;
+  private View videoGrid;
   private boolean isJoining;
 
   @Override
@@ -62,12 +69,36 @@ public class GroupCallActivity extends Activity {
       finish();
     });
 
+    cameraButton = new Button(this);
+    cameraButton.setOnClickListener(v -> {
+      GroupCallService service = GroupCallService.current();
+      if (service == null) {
+        return;
+      }
+      boolean isWanted = !service.isCameraWanted();
+      if (isWanted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+        checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+        requestPermissions(new String[] {Manifest.permission.CAMERA}, REQUEST_CAMERA);
+      } else {
+        service.setCameraWanted(isWanted);
+      }
+    });
+    switchButton = new Button(this);
+    switchButton.setText(Lang.getString(R.string.VoiceChatSwitchCamera));
+    switchButton.setOnClickListener(v -> Flavor.switchCallCamera());
+    videoGrid = Flavor.createGroupVideoGrid(this);
+
     int width = ViewGroup.LayoutParams.MATCH_PARENT;
     int height = ViewGroup.LayoutParams.WRAP_CONTENT;
     layout.addView(titleView, new LinearLayout.LayoutParams(width, height));
     layout.addView(stateView, new LinearLayout.LayoutParams(width, height));
+    if (videoGrid != null) {
+      layout.addView(videoGrid, new LinearLayout.LayoutParams(width, 0, 2f));
+    }
     layout.addView(scroll, new LinearLayout.LayoutParams(width, 0, 1f));
     layout.addView(muteButton, new LinearLayout.LayoutParams(width, height));
+    layout.addView(cameraButton, new LinearLayout.LayoutParams(width, height));
+    layout.addView(switchButton, new LinearLayout.LayoutParams(width, height));
     layout.addView(leaveButton, new LinearLayout.LayoutParams(width, height));
     setContentView(layout);
 
@@ -75,7 +106,7 @@ public class GroupCallActivity extends Activity {
       isJoining = true;
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
         checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-        requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, 1);
+        requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, REQUEST_MICROPHONE);
       } else {
         join();
       }
@@ -84,7 +115,13 @@ public class GroupCallActivity extends Activity {
 
   @Override
   public void onRequestPermissionsResult (int requestCode, String[] permissions, int[] grantResults) {
-    if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+    boolean isGranted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+    if (requestCode == REQUEST_CAMERA) {
+      GroupCallService service = GroupCallService.current();
+      if (isGranted && service != null) {
+        service.setCameraWanted(true);
+      }
+    } else if (isGranted) {
       join();
     } else {
       finish();
@@ -110,6 +147,10 @@ public class GroupCallActivity extends Activity {
   @Override
   protected void onStop () {
     GroupCallService.setListener(null);
+    GroupCallService service = GroupCallService.current();
+    if (service != null) {
+      service.setViewVisible(false);
+    }
     super.onStop();
   }
 
@@ -132,9 +173,22 @@ public class GroupCallActivity extends Activity {
       }
       stateView.setText(Lang.getString(R.string.VoipConnecting));
       muteButton.setEnabled(false);
+      cameraButton.setEnabled(false);
+      switchButton.setVisibility(View.GONE);
       return;
     }
     isJoining = false;
+    // No-op unless it changes; the service may have started after the screen
+    service.setViewVisible(true);
+    cameraButton.setEnabled(service.canToggleCamera());
+    cameraButton.setText(Lang.getString(service.isCameraWanted() ? R.string.VoiceChatCameraOff : R.string.VoiceChatCameraOn));
+    String[] keys = service.videoKeys();
+    boolean hasSelf = keys.length > 0 && GroupCallService.SELF_VIDEO.equals(keys[keys.length - 1]);
+    switchButton.setVisibility(hasSelf ? View.VISIBLE : View.GONE);
+    if (videoGrid != null) {
+      videoGrid.setVisibility(keys.length > 0 ? View.VISIBLE : View.GONE);
+      Flavor.updateGroupVideoGrid(videoGrid, keys);
+    }
     titleView.setText(service.title());
     stateView.setText(Lang.getString(service.isConnected() ? R.string.VoiceChat : R.string.VoipConnecting));
     listView.setText(service.participantList());

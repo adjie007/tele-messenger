@@ -59,3 +59,7 @@ fun releaseCallCamera() { }
 fun switchCallCamera() { }
 fun hasCameraPermission(): Boolean = false
 fun createCallVideoView(context: Context): android.view.View? = null
+fun getGroupVideoSink(endpointId: String): Any? = null
+fun clearGroupVideoSinks() { }
+fun createGroupVideoGrid(context: Context): android.view.View? = null
+fun updateGroupVideoGrid(view: android.view.View, keys: Array<String>) { }

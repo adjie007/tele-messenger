@@ -20,7 +20,7 @@ import org.webrtc.VideoSink
 import java.util.concurrent.CountDownLatch
 
 /** TextureView, unlike SurfaceView, follows the animations of the screen of the call */
-private class VideoTextureView(context: Context, name: String) :
+internal class VideoTextureView(context: Context, name: String) :
   TextureView(context), TextureView.SurfaceTextureListener, VideoSink {
   private val renderer = EglRenderer(name)
   private var isInitialized = false

@@ -2,10 +2,15 @@ package org.thunderdog.challegram.voip;
 
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import org.drinkless.tdlib.TdApi;
 
 import org.thunderdog.challegram.tool.UI;
 
-/** Native group call of tgcalls, voice only. Must be used on the main thread. */
+import tgx.flavor.Flavor;
+
+/** Native group call of tgcalls. Must be used on the main thread. */
 @SuppressWarnings("JavaJniMissingFunction")
 public final class GroupCallController {
   public interface Callback {
@@ -43,8 +48,36 @@ public final class GroupCallController {
     }
   }
 
+  public void setVideoEnabled (boolean isEnabled) {
+    if (nativePtr != 0) {
+      updateVideoEnabled(nativePtr, isEnabled);
+    }
+  }
+
+  /** Collects a video to receive; applied by {@link #commitVideos()} */
+  public void addVideo (@NonNull TdApi.GroupCallParticipantVideoInfo video, int audioSourceId, long userId, @Nullable Object sink) {
+    if (nativePtr == 0) {
+      return;
+    }
+    String[] semantics = new String[video.sourceGroups.length];
+    int[][] sourceIds = new int[video.sourceGroups.length][];
+    for (int i = 0; i < semantics.length; i++) {
+      semantics[i] = video.sourceGroups[i].semantics;
+      sourceIds[i] = video.sourceGroups[i].sourceIds;
+    }
+    addVideoChannel(nativePtr, video.endpointId, audioSourceId, userId, semantics, sourceIds, sink);
+  }
+
+  public void commitVideos () {
+    if (nativePtr != 0) {
+      commitVideoChannels(nativePtr);
+    }
+  }
+
   public void release () {
     if (nativePtr != 0) {
+      // The camera must be stopped before the native video source is freed
+      Flavor.releaseCallCamera();
       destroyInstance(nativePtr);
       nativePtr = 0;
     }
@@ -74,5 +107,8 @@ public final class GroupCallController {
   private native void requestJoinPayload (long ptr);
   private native void applyJoinResponse (long ptr, String payload);
   private native void updateMuted (long ptr, boolean isMuted);
+  private native void updateVideoEnabled (long ptr, boolean isEnabled);
+  private native void addVideoChannel (long ptr, String endpointId, int audioSourceId, long userId, String[] semantics, int[][] sourceIds, Object sink);
+  private native void commitVideoChannels (long ptr);
   private native void destroyInstance (long ptr);
 }

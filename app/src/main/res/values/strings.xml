@@ -795,6 +795,9 @@
   <string name="VoiceChatMute">Mute Microphone</string>
   <string name="VoiceChatUnmute">Unmute Microphone</string>
   <string name="VoiceChatMutedByAdmin">Muted by Admin</string>
+  <string name="VoiceChatCameraOn">Turn Camera On</string>
+  <string name="VoiceChatCameraOff">Turn Camera Off</string>
+  <string name="VoiceChatSwitchCamera">Switch Camera</string>
   <string name="EditUsername">Edit Username</string>
   <string name="PasscodePIN">PIN</string>
   <string name="PasscodePattern">Pattern</string>

@@ -34,6 +34,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import tgx.flavor.Flavor;
+
 /** Keeps the voice chat of a group going while the app is in background */
 public class GroupCallService extends Service implements GroupCallListener, GroupCallController.Callback {
   private static final String EXTRA_ACCOUNT_ID = "account_id";
@@ -49,6 +51,9 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
   private int groupCallId;
   private long chatId;
   private boolean isJoined, isConnected, isMuted = true, isMutedByAdmin;
+  private boolean isCameraWanted, isCameraOn, isViewVisible;
+  private static final int MAX_VIDEOS = 4;
+  public static final String SELF_VIDEO = "self";
   private @Nullable TdApi.MessageSender self;
   private final Map<String, TdApi.GroupCallParticipant> participants = new LinkedHashMap<>();
 
@@ -185,6 +190,11 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
       joining.setMuted(isMuted);
       isJoined = true;
       tdlib.client().send(new TdApi.LoadGroupCallParticipants(groupCallId, 100), tdlib.silentHandler());
+      // Again after a rejoin
+      if (isCameraOn) {
+        sendVideoEnabled(true);
+      }
+      updateVideos();
       notifyListener();
     }));
   }
@@ -236,8 +246,111 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
           controller.setMuted(true);
         }
       }
+      updateVideos();
       notifyListener();
     });
+  }
+
+  /** The camera and the videos of others work only while the screen of the call is visible */
+  public void setViewVisible (boolean isVisible) {
+    if (isViewVisible != isVisible) {
+      isViewVisible = isVisible;
+      updateCamera();
+      updateVideos();
+    }
+  }
+
+  public void setCameraWanted (boolean isWanted) {
+    isCameraWanted = isWanted;
+    updateCamera();
+    notifyListener();
+  }
+
+  public boolean isCameraWanted () {
+    return isCameraWanted;
+  }
+
+  public boolean canToggleCamera () {
+    return isJoined;
+  }
+
+  private void updateCamera () {
+    boolean needCamera = isJoined && isCameraWanted && isViewVisible && Flavor.hasCameraPermission();
+    if (controller != null && isCameraOn != needCamera) {
+      isCameraOn = needCamera;
+      controller.setVideoEnabled(needCamera);
+      sendVideoEnabled(needCamera);
+      notifyListener();
+    }
+  }
+
+  private void sendVideoEnabled (boolean isEnabled) {
+    if (tdlib == null) {
+      return;
+    }
+    tdlib.send(new TdApi.ToggleGroupCallIsMyVideoEnabled(groupCallId, isEnabled), (ok, error) -> {
+      if (error != null && isEnabled) {
+        UI.post(() -> {
+          UI.showError(error);
+          setCameraWanted(false);
+        });
+      }
+    });
+  }
+
+  /** Videos on the screen: screen sharing first, then cameras, in the order of the participants */
+  private List<Video> visibleVideos () {
+    List<TdApi.GroupCallParticipant> list = sortedParticipants();
+    List<Video> videos = new ArrayList<>();
+    for (int pass = 0; pass < 2; pass++) {
+      for (TdApi.GroupCallParticipant participant : list) {
+        TdApi.GroupCallParticipantVideoInfo info = pass == 0 ? participant.screenSharingVideoInfo : participant.videoInfo;
+        if (!participant.isCurrentUser && info != null && !info.isPaused && videos.size() < MAX_VIDEOS) {
+          videos.add(new Video(participant, info));
+        }
+      }
+    }
+    return videos;
+  }
+
+  private static final class Video {
+    final TdApi.GroupCallParticipant participant;
+    final TdApi.GroupCallParticipantVideoInfo info;
+
+    Video (TdApi.GroupCallParticipant participant, TdApi.GroupCallParticipantVideoInfo info) {
+      this.participant = participant;
+      this.info = info;
+    }
+  }
+
+  private void updateVideos () {
+    GroupCallController controller = this.controller;
+    if (controller == null || !isJoined) {
+      return;
+    }
+    if (isViewVisible) {
+      for (Video video : visibleVideos()) {
+        TdApi.MessageSender id = video.participant.participantId;
+        long senderId = id.getConstructor() == TdApi.MessageSenderUser.CONSTRUCTOR ?
+          ((TdApi.MessageSenderUser) id).userId :
+          ((TdApi.MessageSenderChat) id).chatId;
+        controller.addVideo(video.info, video.participant.audioSourceId, senderId,
+          Flavor.getGroupVideoSink(video.info.endpointId));
+      }
+    }
+    controller.commitVideos();
+  }
+
+  /** Keys of the tiles to show, the own camera last */
+  public String[] videoKeys () {
+    List<String> keys = new ArrayList<>();
+    for (Video video : visibleVideos()) {
+      keys.add(video.info.endpointId);
+    }
+    if (isCameraOn) {
+      keys.add(SELF_VIDEO);
+    }
+    return keys.toArray(new String[0]);
   }
 
   public void toggleMuted () {
@@ -272,8 +385,7 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
     if (tdlib == null) {
       return "";
     }
-    List<TdApi.GroupCallParticipant> list = new ArrayList<>(participants.values());
-    Collections.sort(list, (a, b) -> b.order.compareTo(a.order));
+    List<TdApi.GroupCallParticipant> list = sortedParticipants();
     StringBuilder result = new StringBuilder();
     for (TdApi.GroupCallParticipant participant : list) {
       result
@@ -282,6 +394,12 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
         .append('\n');
     }
     return result.toString();
+  }
+
+  private List<TdApi.GroupCallParticipant> sortedParticipants () {
+    List<TdApi.GroupCallParticipant> list = new ArrayList<>(participants.values());
+    Collections.sort(list, (a, b) -> b.order.compareTo(a.order));
+    return list;
   }
 
   private void fail (@Nullable TdApi.Error error) {
@@ -304,6 +422,7 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
     }
     controller = null;
     old.release();
+    Flavor.clearGroupVideoSinks();
     if (tdlib != null) {
       tdlib.listeners().unsubscribeFromGlobalUpdates(this);
       if (sendLeave) {
@@ -318,6 +437,7 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
     self = null;
     isJoined = isConnected = isMutedByAdmin = false;
     isMuted = true;
+    isCameraWanted = isCameraOn = false;
     current = null;
     notifyListener();
   }
