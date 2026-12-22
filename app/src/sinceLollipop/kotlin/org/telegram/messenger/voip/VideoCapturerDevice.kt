@@ -9,7 +9,7 @@ import org.webrtc.Camera2Enumerator
 import org.webrtc.CameraEnumerator
 import org.webrtc.CameraVideoCapturer
 import org.webrtc.CapturerObserver
-import org.webrtc.ContextUtils
+import org.thunderdog.challegram.unsorted.AppContext
 import org.webrtc.EglBase
 import org.webrtc.SurfaceTextureHelper
 import org.webrtc.VideoFrame
@@ -53,7 +53,7 @@ class VideoCapturerDevice(screencast: Boolean) {
 
   private fun create(observer: CapturerObserver) {
     if (isReleased || capturer != null) return
-    val context = ContextUtils.getApplicationContext()
+    val context = AppContext.get()
     try {
       val enumerator: CameraEnumerator =
         if (Camera2Enumerator.isSupported(context)) Camera2Enumerator(context)

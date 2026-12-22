@@ -9,7 +9,7 @@ import android.content.pm.PackageManager
 import android.view.View
 import androidx.core.content.ContextCompat
 import org.telegram.messenger.voip.VideoCapturerDevice
-import org.webrtc.ContextUtils
+import org.thunderdog.challegram.unsorted.AppContext
 
 fun getRemoteVideoSink(): Any? = CallVideoView.remoteSink
 
@@ -19,7 +19,7 @@ fun switchCallCamera() = VideoCapturerDevice.switchCurrentCamera()
 
 fun hasCameraPermission(): Boolean =
   ContextCompat.checkSelfPermission(
-    ContextUtils.getApplicationContext(),
+    AppContext.get(),
     Manifest.permission.CAMERA
   ) == PackageManager.PERMISSION_GRANTED
 
