@@ -29,11 +29,16 @@
 #include <tgcalls/v2/InstanceV2ReferenceImpl.h>
 
 #include <tgcalls/VideoCaptureInterface.h>
+#include <tgcalls/StaticThreads.h>
 #include <platform/android/AndroidInterface.h>
 #include <platform/android/AndroidContext.h>
 
 #include <utility>
 #include <jni.h>
+
+// Defined in tgcalls' VideoCameraCapturer.cpp. Registered by hand, because the symbols
+// of static libraries are not exported from the release build of this library
+extern "C" jobject Java_org_telegram_messenger_voip_VideoCapturerDevice_nativeGetJavaVideoCapturerObserver (JNIEnv *env, jclass clazz, jlong ptr);
 
 #else
 
@@ -135,6 +140,22 @@ namespace tgcalls {
     // "10.0.0", "11.0.0"
     REGISTER(InstanceV2ReferenceImpl)
 #undef REGISTER
+
+    // A failure here costs the video only: voice calls go on
+    jclass videoCapturerClass = env->FindClass("org/telegram/messenger/voip/VideoCapturerDevice");
+    if (videoCapturerClass == nullptr) {
+      env->ExceptionClear();
+    } else {
+    JNINativeMethod videoCapturerMethod = {
+      const_cast<char *>("nativeGetJavaVideoCapturerObserver"),
+      const_cast<char *>("(J)Lorg/webrtc/CapturerObserver;"),
+      reinterpret_cast<void *>(&Java_org_telegram_messenger_voip_VideoCapturerDevice_nativeGetJavaVideoCapturerObserver)
+    };
+      if (env->RegisterNatives(videoCapturerClass, &videoCapturerMethod, 1) != JNI_OK) {
+        env->ExceptionClear();
+      }
+      env->DeleteLocalRef(videoCapturerClass);
+    }
 #endif
 
     if (env->ExceptionCheck()) {
@@ -415,6 +436,12 @@ public:
 struct TgCallsContext {
   std::unique_ptr<tgcalls::Instance> tgcalls;
   std::shared_ptr<JniWrapper> javaController;
+#ifndef DISABLE_TGCALLS
+  // Created on the first use of the camera, and kept until the end of the call
+  std::shared_ptr<tgcalls::VideoCaptureInterface> videoCapture;
+  // tgcalls keeps only a weak reference
+  std::shared_ptr<webrtc::VideoSinkInterface<webrtc::VideoFrame>> incomingVideoSink;
+#endif
 };
 
 jbyteArray toJavaByteArray (JNIEnv *env, const std::vector<uint8_t> &data) {
@@ -758,6 +785,41 @@ JNI_OBJECT_FUNC(void, voip_TgCallsController, updateMicrophoneDisabled, jlong pt
     bool muteMicrophone = jDisabled == JNI_TRUE;
     context->tgcalls->setMuteMicrophone(muteMicrophone);
   }
+}
+
+JNI_OBJECT_FUNC(void, voip_TgCallsController, updateVideoSink, jlong ptr, jobject jSink) {
+#ifndef DISABLE_TGCALLS
+  auto context = jni::jlong_to_ptr<TgCallsContext *>(ptr);
+  if (context != nullptr && context->tgcalls != nullptr && jSink != nullptr) {
+    context->incomingVideoSink = webrtc::JavaToNativeVideoSink(env, jSink);
+    context->tgcalls->setIncomingVideoOutput(context->incomingVideoSink);
+  }
+#endif
+}
+
+JNI_OBJECT_FUNC(void, voip_TgCallsController, updateVideoEnabled, jlong ptr, jboolean jEnabled) {
+#ifndef DISABLE_TGCALLS
+  auto context = jni::jlong_to_ptr<TgCallsContext *>(ptr);
+  if (context == nullptr || context->tgcalls == nullptr) {
+    return;
+  }
+  if (jEnabled == JNI_TRUE) {
+    if (context->videoCapture == nullptr) {
+      auto platformContext = std::make_shared<tgcalls::AndroidContext>(env, nullptr, nullptr, false);
+      if (env->ExceptionCheck()) {
+        return;
+      }
+      context->videoCapture = tgcalls::VideoCaptureInterface::Create(
+        tgcalls::StaticThreads::getThreads(), "front", false, platformContext
+      );
+    }
+    context->videoCapture->setState(tgcalls::VideoState::Active);
+    context->tgcalls->setVideoCapture(context->videoCapture);
+  } else if (context->videoCapture != nullptr) {
+    context->videoCapture->setState(tgcalls::VideoState::Inactive);
+    context->tgcalls->setVideoCapture(nullptr);
+  }
+#endif
 }
 
 JNI_OBJECT_FUNC(void, voip_TgCallsController, updateEchoCancellationStrength, jlong ptr, jint strength) {

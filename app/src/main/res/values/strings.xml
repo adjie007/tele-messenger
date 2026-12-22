@@ -788,6 +788,7 @@
   <string name="PostNotFound">Post not found</string>
   <string name="OpenSupergroup">Open Supergroup</string>
   <string name="Call">Call</string>
+  <string name="VideoCall">Video Call</string>
   <string name="EditUsername">Edit Username</string>
   <string name="PasscodePIN">PIN</string>
   <string name="PasscodePattern">Pattern</string>

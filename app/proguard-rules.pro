@@ -41,6 +41,7 @@
 -keepclassmembers class org.thunderdog.challegram.Log { *; }
 # Keep all related to VoIP
 -keep class org.thunderdog.challegram.voip.**
+-keep class org.telegram.messenger.voip.** { *; }
 -keepclassmembers class org.thunderdog.challegram.voip.** { *; }
 # Keep sync services
 -keep class org.thunderdog.challegram.sync.**

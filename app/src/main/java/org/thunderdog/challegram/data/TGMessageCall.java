@@ -157,7 +157,11 @@ public class TGMessageCall extends TGMessage {
             return false;
           }
           performClickSoundFeedback();
-          tdlib.context().calls().makeCall(controller(), userId, null);
+          if (callRaw.isVideo) {
+            tdlib.context().calls().makeVideoCall(controller(), userId, null);
+          } else {
+            tdlib.context().calls().makeCall(controller(), userId, null);
+          }
           return true;
         }
         break;

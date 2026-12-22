@@ -1496,4 +1496,7 @@
   <item type="id" name="more_btn_hideChats" />
   <item type="id" name="btn_vaultPinDone" />
   <item type="id" name="btn_vaultPinForgot" />
+  <item type="id" name="btn_callCamera" />
+  <item type="id" name="btn_callSwitchCamera" />
+  <item type="id" name="more_btn_videoCall" />
 </resources>

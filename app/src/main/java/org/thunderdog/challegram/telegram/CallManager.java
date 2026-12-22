@@ -644,7 +644,16 @@ debugCall id:long debug:string = Ok;
     return false;
   }
 
+  // User whose next outgoing call, created by makeCall, is a video one
+  private long videoCallUserId;
+
+  public void makeVideoCall (final ViewController<?> context, final long userId, @Nullable TdApi.UserFullInfo userFull) {
+    videoCallUserId = userId;
+    makeCall(context, userId, userFull, false);
+  }
+
   public void makeCall (final ViewController<?> context,final long userId, @Nullable TdApi.UserFullInfo userFull) {
+    videoCallUserId = 0;
     makeCall(context, userId, userFull, Settings.instance().needOutboundCallsPrompt());
   }
 
@@ -762,7 +771,9 @@ debugCall id:long debug:string = Ok;
       return;
     }
     context.context().closeAllMedia(false);
-    context.tdlib().send(new TdApi.CreateCall(userId, VoIP.getProtocol(), false), (callId, error) -> {
+    final boolean isVideo = videoCallUserId == userId;
+    videoCallUserId = 0;
+    context.tdlib().send(new TdApi.CreateCall(userId, VoIP.getProtocol(), isVideo), (callId, error) -> {
       if (error != null) {
         Log.e(Log.TAG_VOIP, "Failed to create call: %s", TD.toErrorString(error));
         UI.showError(error);

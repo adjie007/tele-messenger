@@ -613,6 +613,11 @@ public class ProfileController extends ViewController<ProfileController.Args> im
       }
     }
 
+    if (BuildConfig.CALLS_AVAILABLE && userFull != null && userFull.canBeCalled && user.id != myUserId && !isBot) {
+      ids.append(R.id.more_btn_videoCall);
+      strings.append(R.string.VideoCall);
+    }
+
     if (mode == Mode.USER && user.id != myUserId && !TD.isBot(user)) {
       ids.append(R.id.btn_newSecretChat);
       strings.append(R.string.StartEncryptedChat);
@@ -767,6 +772,8 @@ public class ProfileController extends ViewController<ProfileController.Args> im
             tdlib.ui().openPrivateChat(this, user.id, null);
           } else if (id == R.id.more_btn_editDescription && TD.canEditBot(user)) {
             editDescription(true);
+          } else if (id == R.id.more_btn_videoCall) {
+            tdlib.context().calls().makeVideoCall(this, user.id, userFull);
           } else if (id == R.id.btn_newSecretChat) {
             tdlib.ui().startSecretChat(this, user.id, true, null);
           } else if (id == R.id.more_btn_privacy) {

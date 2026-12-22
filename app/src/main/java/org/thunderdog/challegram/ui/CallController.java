@@ -66,6 +66,7 @@ import org.thunderdog.challegram.util.EmojiStatusHelper;
 import org.thunderdog.challegram.util.RateLimiter;
 import org.thunderdog.challegram.util.text.TextColorSetOverride;
 import org.thunderdog.challegram.util.text.TextColorSets;
+import org.thunderdog.challegram.voip.CallVideo;
 import org.thunderdog.challegram.voip.gui.CallSettings;
 import org.thunderdog.challegram.widget.AvatarView;
 import org.thunderdog.challegram.widget.EmojiTextView;
@@ -84,6 +85,7 @@ import me.vkryl.android.widget.FrameLayoutFix;
 import me.vkryl.core.ColorUtils;
 import me.vkryl.core.MathUtils;
 import me.vkryl.core.StringUtils;
+import tgx.flavor.Flavor;
 import tgx.td.ChatId;
 
 public class CallController extends ViewController<CallController.Arguments> implements TdlibCache.UserDataChangeListener, TdlibCache.CallStateChangeListener, View.OnClickListener, FactorAnimator.Target, Runnable, CallControlsLayout.CallControlCallback, Screen.StatusBarHeightChangeListener {
@@ -277,6 +279,8 @@ public class CallController extends ViewController<CallController.Arguments> imp
 
   private FrameLayoutFix buttonWrap;
   private ButtonView muteButtonView, speakerButtonView;
+  private ButtonView cameraButtonView, switchCameraButtonView;
+  private @Nullable View videoView;
 
   private float lastHeaderFactor;
 
@@ -331,9 +335,56 @@ public class CallController extends ViewController<CallController.Arguments> imp
   protected void onBottomInsetChanged (int extraBottomInset, int extraBottomInsetWithoutIme, boolean isImeInset) {
     super.onBottomInsetChanged(extraBottomInset, extraBottomInsetWithoutIme, isImeInset);
     Views.setPaddingBottom(buttonWrap, extraBottomInset);
-    Views.setLayoutHeight(buttonWrap, Screen.dp(76f) + extraBottomInset);
+    Views.setLayoutHeight(buttonWrap, buttonWrapHeight() + extraBottomInset);
     Views.setPaddingBottom(callControlsLayout, extraBottomInset);
   }
+
+  private int buttonWrapHeight () {
+    return Screen.dp(videoView != null ? 148f : 76f);
+  }
+
+  private void updateVideoButtons () {
+    if (cameraButtonView == null) {
+      return;
+    }
+    boolean isWanted = CallVideo.isCameraWanted();
+    cameraButtonView.setIsActive(isWanted, isFocused());
+    switchCameraButtonView.setVisibility(CallVideo.isCameraOn() && !TD.isFinished(call) ? View.VISIBLE : View.INVISIBLE);
+  }
+
+  private void toggleCamera () {
+    if (CallVideo.isCameraWanted()) {
+      CallVideo.setCameraWanted(false);
+    } else {
+      CallVideo.setCameraWanted(true);
+      requestCameraForCall();
+      useSpeakerForVideo();
+    }
+  }
+
+  private void requestCameraForCall () {
+    if (videoView != null && CallVideo.isCameraWanted() && !Flavor.hasCameraPermission()) {
+      context().requestCustomPermissions(new String[] {android.Manifest.permission.CAMERA}, (code, permissions, grantResults, grantCount) -> {
+        if (grantCount == permissions.length) {
+          CallVideo.onPermissionChanged();
+        } else {
+          CallVideo.setCameraWanted(false);
+        }
+      });
+    }
+  }
+
+  // Video calls are held away from the ear
+  private void useSpeakerForVideo () {
+    if (callSettings == null) {
+      callSettings = new CallSettings(tdlib, call.id);
+    }
+    if (callSettings.getSpeakerMode() == CallSettings.SPEAKER_MODE_EARPIECE) {
+      callSettings.setSpeakerMode(CallSettings.SPEAKER_MODE_SPEAKER);
+    }
+  }
+
+  private boolean didPrepareVideo;
 
   @Override
   public void onStatusBarHeightChanged (int newHeight) {
@@ -402,6 +453,15 @@ public class CallController extends ViewController<CallController.Arguments> imp
     avatarView.setUser(tdlib, user, false);
     avatarView.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     contentView.addView(avatarView);
+
+    // Above the avatar, under everything else
+    videoView = Flavor.createCallVideoView(context);
+    if (videoView != null) {
+      CallVideo.prepare(call);
+      videoView.setTag((Runnable) this::updateVideoButtons);
+      videoView.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+      contentView.addView(videoView);
+    }
 
     FrameLayoutFix.LayoutParams params = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 
@@ -631,10 +691,25 @@ public class CallController extends ViewController<CallController.Arguments> imp
     speakerButtonView.setLayoutParams(FrameLayoutFix.newParams(Screen.dp(72f), Screen.dp(72f), Gravity.RIGHT | Gravity.BOTTOM));
 
     buttonWrap = new FrameLayoutFix(context);
-    buttonWrap.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(76f) + extraBottomInset, Gravity.BOTTOM));
+    buttonWrap.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, buttonWrapHeight() + extraBottomInset, Gravity.BOTTOM));
     buttonWrap.addView(muteButtonView);
     buttonWrap.addView(messageButtonView);
     buttonWrap.addView(speakerButtonView);
+    if (videoView != null) {
+      cameraButtonView = new ButtonView(context);
+      cameraButtonView.setId(R.id.btn_callCamera);
+      cameraButtonView.setOnClickListener(this);
+      cameraButtonView.setIcon(R.drawable.baseline_videocam_24);
+      cameraButtonView.setLayoutParams(FrameLayoutFix.newParams(Screen.dp(72f), Screen.dp(72f), Gravity.LEFT | Gravity.TOP));
+      buttonWrap.addView(cameraButtonView);
+
+      switchCameraButtonView = new ButtonView(context);
+      switchCameraButtonView.setId(R.id.btn_callSwitchCamera);
+      switchCameraButtonView.setOnClickListener(this);
+      switchCameraButtonView.setIcon(R.drawable.baseline_camera_front_24);
+      switchCameraButtonView.setLayoutParams(FrameLayoutFix.newParams(Screen.dp(72f), Screen.dp(72f), Gravity.RIGHT | Gravity.TOP));
+      buttonWrap.addView(switchCameraButtonView);
+    }
     Views.setPaddingBottom(buttonWrap, extraBottomInset);
     Drawable drawable = ScrimUtil.makeCubicGradientScrimDrawable(0xff000000, 2, Gravity.BOTTOM, false);
     drawable.setAlpha((int) (255f * .3f));
@@ -845,6 +920,12 @@ public class CallController extends ViewController<CallController.Arguments> imp
         }
         callSettings.setMicMuted(((ButtonView) v).toggleActive());
       }
+    } else if (viewId == R.id.btn_callCamera) {
+      if (!TD.isFinished(call)) {
+        toggleCamera();
+      }
+    } else if (viewId == R.id.btn_callSwitchCamera) {
+      Flavor.switchCallCamera();
     } else if (viewId == R.id.btn_openChat) {
       if (context() instanceof CallActivity) {
         ((CallActivity) context()).openApp(true);
@@ -879,6 +960,12 @@ public class CallController extends ViewController<CallController.Arguments> imp
     if (!isDestroyed()) {
       updateCall(call);
       updateCallState();
+      if (!isClosed && videoView != null && call.isVideo && !didPrepareVideo && isFocused() &&
+        call.state.getConstructor() == TdApi.CallStateReady.CONSTRUCTOR) {
+        didPrepareVideo = true;
+        requestCameraForCall();
+        useSpeakerForVideo();
+      }
     }
   }
 
@@ -1000,6 +1087,12 @@ public class CallController extends ViewController<CallController.Arguments> imp
     setButtonsVisible(isEnded || (!TD.isFinished(call) && !isIncoming), isFocused());
     muteButtonView.setVisibility(isEnded ? View.INVISIBLE : View.VISIBLE);
     speakerButtonView.setVisibility(isEnded ? View.INVISIBLE : View.VISIBLE);
+    if (cameraButtonView != null) {
+      cameraButtonView.setVisibility(isEnded ? View.INVISIBLE : View.VISIBLE);
+      if (isEnded) {
+        switchCameraButtonView.setVisibility(View.INVISIBLE);
+      }
+    }
     updateEmoji();
     updateFlashing();
     updateCallStrength();
@@ -1186,6 +1279,13 @@ public class CallController extends ViewController<CallController.Arguments> imp
     }
     tdlib.context().calls().acknowledgeCurrentCall(call.id);
     TGCallService.checkIncomingNotification();
+    // Not while an incoming call still rings
+    boolean isRinging = !call.isOutgoing && call.state.getConstructor() == TdApi.CallStatePending.CONSTRUCTOR;
+    if (videoView != null && call.isVideo && !didPrepareVideo && !isRinging && !TD.isFinished(call)) {
+      didPrepareVideo = true;
+      requestCameraForCall();
+      useSpeakerForVideo();
+    }
   }
 
   @Override
@@ -1208,6 +1308,10 @@ public class CallController extends ViewController<CallController.Arguments> imp
   public void replaceCall (TdApi.Call call) {
     tdlib.cache().unsubscribeFromCallUpdates(this.call.id, this);
     previousCallState = null;
+    didPrepareVideo = false;
+    if (videoView != null) {
+      CallVideo.prepare(call);
+    }
     updateCall(call);
     tdlib.cache().subscribeToCallUpdates(call.id, this);
     tdlib.context().calls().acknowledgeCurrentCall(call.id);

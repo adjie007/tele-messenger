@@ -42,6 +42,19 @@ public class TgCallsController extends VoIPInstance {
       throw new IllegalArgumentException(Integer.toString(configuration.state.encryptionKey.length));
     this.version = version;
     this.nativePtr = newInstance(version, configuration, options, opusDnnWeights);
+    CallVideo.attach(this, call);
+  }
+
+  synchronized void setVideoSink (@NonNull Object sink) {
+    if (nativePtr != 0) {
+      updateVideoSink(nativePtr, sink);
+    }
+  }
+
+  synchronized void setVideoEnabled (boolean isEnabled) {
+    if (nativePtr != 0) {
+      updateVideoEnabled(nativePtr, isEnabled);
+    }
   }
 
   private long nativePtr () {
@@ -69,6 +82,8 @@ public class TgCallsController extends VoIPInstance {
   private native void updateMicrophoneDisabled (long ptr, boolean isDisabled);
   private native void updateEchoCancellationStrength (long ptr, int strength);
   private native void updateAudioOutputGainControlEnabled (long ptr, boolean isEnabled);
+  private native void updateVideoSink (long ptr, Object sink);
+  private native void updateVideoEnabled (long ptr, boolean isEnabled);
   private native void destroyInstance (long ptr);
 
   @Override
@@ -128,6 +143,8 @@ public class TgCallsController extends VoIPInstance {
 
   @Override
   public synchronized void performDestroy () {
+    // The camera must be stopped before the native video source is freed
+    CallVideo.detach(this);
     if (nativePtr != 0) {
       destroyInstance(nativePtr);
       nativePtr = 0;
@@ -138,6 +155,7 @@ public class TgCallsController extends VoIPInstance {
 
   @Keep
   protected final void handleRemoteMediaStateChange (@AudioState int audioState, @VideoState int videoState) {
+    CallVideo.onRemoteVideoStateChanged(this, videoState);
     connectionStateListener.onRemoteMediaStateChanged(this, audioState, videoState);
   }
 

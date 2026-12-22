@@ -52,3 +52,10 @@ fun getSwirlDrawable(
   0
 
 fun initializeWebRTC(context: Context) { }
+
+// No calls in this flavor
+fun getRemoteVideoSink(): Any? = null
+fun releaseCallCamera() { }
+fun switchCallCamera() { }
+fun hasCameraPermission(): Boolean = false
+fun createCallVideoView(context: Context): android.view.View? = null
