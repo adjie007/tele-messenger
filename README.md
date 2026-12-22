@@ -8,7 +8,7 @@ Tele Messenger is a fork of [Telegram X](https://github.com/TGX-Android/Telegram
 
 ## Additional features
 
-* **1-on-1 video calls (new, not yet tested on devices):** start one from the *Video Call* item in a user's profile menu, or turn the camera on during a voice call, and switch between the front and rear cameras. The camera works only while the call screen is visible. Media is end-to-end encrypted, as in Telegram's private calls. Group video calls are not included.
+* **1-on-1 video calls (new, not yet tested on devices):** start one from the *Video Call* item in a user's profile menu, or turn the camera on during a voice call, and switch between the front and rear cameras. The camera works only while the call screen is visible. On Android 8 and newer, leaving the app during a video call keeps it in a picture-in-picture window. Media is end-to-end encrypted, as in Telegram's private calls. Group video calls are not included.
 * **Hidden Chats (Vault):** hide selected chats on the device and unlock them with a PIN and/or fingerprint. Vault data is encrypted (AES-GCM) and stored only on the device. Nothing changes on Telegram's servers.
 * **Hide the "All" tab** with a single setting; turning it off asks for the PIN/fingerprint while the Vault is enabled.
 * **Hidden Chats menu item** in the side menu, above Contacts, to open the Vault.

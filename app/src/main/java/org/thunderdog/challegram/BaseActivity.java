@@ -124,6 +124,7 @@ import org.thunderdog.challegram.tool.Keyboard;
 import org.thunderdog.challegram.tool.Screen;
 import org.thunderdog.challegram.tool.UI;
 import org.thunderdog.challegram.tool.Views;
+import org.thunderdog.challegram.ui.CallController;
 import org.thunderdog.challegram.ui.InstantViewController;
 import org.thunderdog.challegram.ui.MessagesController;
 import org.thunderdog.challegram.ui.PasscodeController;
@@ -1275,6 +1276,35 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
     } else {
       hidePasscode();
       Passcode.instance().trackUserActivity(false);
+    }
+  }
+
+  // Picture-in-picture of video calls
+
+  @Override
+  protected void onUserLeaveHint () {
+    super.onUserLeaveHint();
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !isPasscodeShowing() && navigation != null &&
+      getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+      ViewController<?> c = navigation.getCurrentStackItem();
+      if (c instanceof CallController && ((CallController) c).canEnterPictureInPicture()) {
+        try {
+          enterPictureInPictureMode(new android.app.PictureInPictureParams.Builder()
+            .setAspectRatio(new android.util.Rational(9, 16))
+            .build());
+        } catch (IllegalStateException | IllegalArgumentException e) {
+          Log.e("Unable to enter picture-in-picture", e);
+        }
+      }
+    }
+  }
+
+  @Override
+  public void onPictureInPictureModeChanged (boolean isInPictureInPictureMode, Configuration newConfig) {
+    super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+    ViewController<?> c = navigation != null ? navigation.getCurrentStackItem() : null;
+    if (c instanceof CallController) {
+      ((CallController) c).setInPictureInPicture(isInPictureInPictureMode);
     }
   }
 

@@ -20,6 +20,7 @@ import android.graphics.Canvas;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.os.SystemClock;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
@@ -341,6 +342,26 @@ public class CallController extends ViewController<CallController.Arguments> imp
 
   private int buttonWrapHeight () {
     return Screen.dp(videoView != null ? 148f : 76f);
+  }
+
+  // Only a call with video is worth a window over other apps
+  public boolean canEnterPictureInPicture () {
+    return videoView != null && !isClosed && !TD.isFinished(call) &&
+      (CallVideo.isCameraOn() || CallVideo.isRemoteActive());
+  }
+
+  public void setInPictureInPicture (boolean inPictureInPicture) {
+    if (videoView == null || brandWrap == null) {
+      return;
+    }
+    int visibility = inPictureInPicture ? View.INVISIBLE : View.VISIBLE;
+    View[] views = {nameView, stateView, brandWrap, emojiViewSmall, emojiViewBig, emojiViewHint, buttonWrap, callControlsLayout, debugView};
+    for (View view : views) {
+      if (view != null) {
+        view.setVisibility(visibility);
+      }
+    }
+    CallVideo.setCompact(inPictureInPicture);
   }
 
   private void updateVideoButtons () {
@@ -974,6 +995,11 @@ public class CallController extends ViewController<CallController.Arguments> imp
   private void closeCall () {
     isClosed = true;
     tdlib.cache().unsubscribeFromCallUpdates(call.id, this);
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && context().isInPictureInPictureMode() &&
+      !(context() instanceof CallActivity)) {
+      // Otherwise the rest of the app would stay in the small window
+      context().moveTaskToBack(true);
+    }
     if (!navigateBack() && context() instanceof CallActivity) {
       context().finish();
     }

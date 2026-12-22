@@ -73,12 +73,21 @@ class CallVideoView(context: Context) : FrameLayout(context), CallVideo.Listener
   private val remoteView = VideoTextureView(context, "CallRemoteVideo")
   private val localView = VideoTextureView(context, "CallLocalVideo")
 
+  private var wasCompact = false
+
+  private fun localParams(isCompact: Boolean): LayoutParams =
+    if (isCompact) {
+      LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+    } else {
+      LayoutParams(Screen.dp(100f), Screen.dp(150f), Gravity.RIGHT or Gravity.BOTTOM).apply {
+        rightMargin = Screen.dp(16f)
+        bottomMargin = Screen.dp(170f)
+      }
+    }
+
   init {
     addView(remoteView, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-    addView(localView, LayoutParams(Screen.dp(100f), Screen.dp(150f), Gravity.RIGHT or Gravity.BOTTOM).apply {
-      rightMargin = Screen.dp(16f)
-      bottomMargin = Screen.dp(170f)
-    })
+    addView(localView, localParams(false))
     setBackgroundColor(Color.TRANSPARENT)
     remoteView.visibility = View.INVISIBLE
     localView.visibility = View.INVISIBLE
@@ -115,7 +124,14 @@ class CallVideoView(context: Context) : FrameLayout(context), CallVideo.Listener
 
   override fun onCallVideoChanged() {
     remoteView.visibility = if (CallVideo.isRemoteActive()) View.VISIBLE else View.INVISIBLE
-    localView.visibility = if (CallVideo.isCameraOn()) View.VISIBLE else View.INVISIBLE
+    // In the small window only one video fits: the other party, or else the own camera
+    val isCompact = CallVideo.isCompact()
+    val isLocalVisible = CallVideo.isCameraOn() && !(isCompact && CallVideo.isRemoteActive())
+    localView.visibility = if (isLocalVisible) View.VISIBLE else View.INVISIBLE
+    if (wasCompact != isCompact) {
+      wasCompact = isCompact
+      localView.layoutParams = localParams(isCompact)
+    }
     keepScreenOn = CallVideo.isRemoteActive() || CallVideo.isCameraOn()
     (tag as? Runnable)?.run()
   }

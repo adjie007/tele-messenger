@@ -28,6 +28,7 @@ public final class CallVideo {
 
   private static int callId;
   private static boolean isCameraWanted, isViewVisible, isCameraOn, isRemoteActive;
+  private static boolean isCompact;
   private static @Nullable TgCallsController controller;
   private static @Nullable Listener listener;
 
@@ -56,6 +57,16 @@ public final class CallVideo {
 
   public static boolean isRemoteActive () {
     return isRemoteActive;
+  }
+
+  /** In the small window of picture-in-picture */
+  public static boolean isCompact () {
+    return isCompact;
+  }
+
+  public static void setCompact (boolean compact) {
+    isCompact = compact;
+    notifyListener();
   }
 
   public static void setCameraWanted (boolean isWanted) {
