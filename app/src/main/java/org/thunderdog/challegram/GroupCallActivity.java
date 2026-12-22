@@ -1,0 +1,147 @@
+package org.thunderdog.challegram;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.os.Build;
+import android.os.Bundle;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.thunderdog.challegram.core.Lang;
+import org.thunderdog.challegram.service.GroupCallService;
+import org.thunderdog.challegram.tool.Screen;
+
+/** Screen of the voice chat of a group. The call itself lives in GroupCallService */
+public class GroupCallActivity extends Activity {
+  public static final String EXTRA_ACCOUNT_ID = "account_id";
+  public static final String EXTRA_GROUP_CALL_ID = "group_call_id";
+  public static final String EXTRA_CHAT_ID = "chat_id";
+
+  private TextView titleView, stateView, listView;
+  private Button muteButton;
+  private boolean isJoining;
+
+  @Override
+  protected void onCreate (Bundle savedInstanceState) {
+    super.onCreate(savedInstanceState);
+    LinearLayout layout = new LinearLayout(this);
+    layout.setOrientation(LinearLayout.VERTICAL);
+    layout.setBackgroundColor(0xff17212b);
+    layout.setFitsSystemWindows(true);
+
+    titleView = text(22f);
+    stateView = text(14f);
+    listView = text(16f);
+    listView.setGravity(Gravity.START);
+
+    ScrollView scroll = new ScrollView(this);
+    scroll.addView(listView);
+
+    muteButton = new Button(this);
+    muteButton.setOnClickListener(v -> {
+      GroupCallService service = GroupCallService.current();
+      if (service != null) {
+        service.toggleMuted();
+      }
+    });
+    Button leaveButton = new Button(this);
+    leaveButton.setText(Lang.getString(R.string.VoiceChatLeave));
+    leaveButton.setOnClickListener(v -> {
+      GroupCallService service = GroupCallService.current();
+      if (service != null) {
+        service.leave();
+      }
+      finish();
+    });
+
+    int width = ViewGroup.LayoutParams.MATCH_PARENT;
+    int height = ViewGroup.LayoutParams.WRAP_CONTENT;
+    layout.addView(titleView, new LinearLayout.LayoutParams(width, height));
+    layout.addView(stateView, new LinearLayout.LayoutParams(width, height));
+    layout.addView(scroll, new LinearLayout.LayoutParams(width, 0, 1f));
+    layout.addView(muteButton, new LinearLayout.LayoutParams(width, height));
+    layout.addView(leaveButton, new LinearLayout.LayoutParams(width, height));
+    setContentView(layout);
+
+    if (getIntent().hasExtra(EXTRA_GROUP_CALL_ID) && savedInstanceState == null) {
+      isJoining = true;
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+        checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+        requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, 1);
+      } else {
+        join();
+      }
+    }
+  }
+
+  @Override
+  public void onRequestPermissionsResult (int requestCode, String[] permissions, int[] grantResults) {
+    if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+      join();
+    } else {
+      finish();
+    }
+  }
+
+  private void join () {
+    Intent intent = getIntent();
+    GroupCallService.join(this,
+      intent.getIntExtra(EXTRA_ACCOUNT_ID, -1),
+      intent.getIntExtra(EXTRA_GROUP_CALL_ID, 0),
+      intent.getLongExtra(EXTRA_CHAT_ID, 0)
+    );
+  }
+
+  @Override
+  protected void onStart () {
+    super.onStart();
+    GroupCallService.setListener(this::update);
+    update();
+  }
+
+  @Override
+  protected void onStop () {
+    GroupCallService.setListener(null);
+    super.onStop();
+  }
+
+  private TextView text (float size) {
+    TextView view = new TextView(this);
+    view.setTextColor(Color.WHITE);
+    view.setTextSize(TypedValue.COMPLEX_UNIT_DIP, size);
+    view.setGravity(Gravity.CENTER_HORIZONTAL);
+    int padding = Screen.dp(12f);
+    view.setPadding(padding, padding, padding, padding);
+    return view;
+  }
+
+  private void update () {
+    GroupCallService service = GroupCallService.current();
+    if (service == null) {
+      // Left, ended, or not started yet
+      if (!isJoining) {
+        finish();
+      }
+      stateView.setText(Lang.getString(R.string.VoipConnecting));
+      muteButton.setEnabled(false);
+      return;
+    }
+    isJoining = false;
+    titleView.setText(service.title());
+    stateView.setText(Lang.getString(service.isConnected() ? R.string.VoiceChat : R.string.VoipConnecting));
+    listView.setText(service.participantList());
+    muteButton.setEnabled(service.isConnected() && !service.isMutedByAdmin());
+    muteButton.setText(Lang.getString(
+      service.isMutedByAdmin() ? R.string.VoiceChatMutedByAdmin :
+      service.isMuted() ? R.string.VoiceChatUnmute : R.string.VoiceChatMute
+    ));
+  }
+}

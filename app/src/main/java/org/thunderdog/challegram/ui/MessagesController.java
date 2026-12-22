@@ -2315,6 +2315,8 @@ public class MessagesController extends ViewController<MessagesController.Argume
       });
     } else if (id == R.id.btn_reportChat) {
       reportChat(null, null);
+    } else if (id == R.id.btn_joinVoiceChat) {
+      joinVoiceChat();
     } else if (id == R.id.btn_search) {
       if (manager.isReadyToSearch()) {
         openSearchMode();
@@ -3701,6 +3703,20 @@ public class MessagesController extends ViewController<MessagesController.Argume
     return null;
   }
 
+  private void joinVoiceChat () {
+    if (chat == null || chat.videoChat == null || chat.videoChat.groupCallId == 0) {
+      return;
+    }
+    if (tdlib.context().calls().promptActiveCall()) {
+      return;
+    }
+    android.content.Intent intent = new android.content.Intent(context(), org.thunderdog.challegram.GroupCallActivity.class);
+    intent.putExtra(org.thunderdog.challegram.GroupCallActivity.EXTRA_ACCOUNT_ID, tdlib.id());
+    intent.putExtra(org.thunderdog.challegram.GroupCallActivity.EXTRA_GROUP_CALL_ID, chat.videoChat.groupCallId);
+    intent.putExtra(org.thunderdog.challegram.GroupCallActivity.EXTRA_CHAT_ID, chat.id);
+    context().startActivity(intent);
+  }
+
   @Override
   public void onMenuItemPressed (int id, View view) {
     if (id == R.id.menu_btn_more) {
@@ -4559,6 +4575,11 @@ public class MessagesController extends ViewController<MessagesController.Argume
       }
       showMore(ids.get(), strings.get());
       return;
+    }
+
+    if (BuildConfig.CALLS_AVAILABLE && chat.videoChat != null && chat.videoChat.groupCallId != 0) {
+      ids.append(R.id.btn_joinVoiceChat);
+      strings.append(R.string.VoiceChatJoin);
     }
 
     if (!manager.isTotallyEmpty() && (Config.USE_SECRET_SEARCH || !isSecretChat()) && !messagesHidden) {

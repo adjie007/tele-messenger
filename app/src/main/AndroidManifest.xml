@@ -269,6 +269,16 @@
 
     <!-- VoIP -->
     <service
+      android:name=".service.GroupCallService"
+      android:exported="false"
+      android:foregroundServiceType="microphone|mediaPlayback" />
+    <activity
+      android:name=".GroupCallActivity"
+      android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
+      android:launchMode="singleTop"
+      android:theme="@android:style/Theme.Black.NoTitleBar"
+      android:exported="false" />
+    <service
       android:name=".service.TGCallService"
       android:exported="false"
       android:foregroundServiceType="phoneCall|microphone|mediaPlayback" />

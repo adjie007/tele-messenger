@@ -30,6 +30,7 @@
 
 #include <tgcalls/VideoCaptureInterface.h>
 #include <tgcalls/StaticThreads.h>
+#include <tgcalls/group/GroupInstanceCustomImpl.h>
 #include <platform/android/AndroidInterface.h>
 #include <platform/android/AndroidContext.h>
 
@@ -897,6 +898,122 @@ JNI_OBJECT_FUNC(void, voip_TgCallsController, destroyInstance, jlong ptr) {
       delete context;
     });
   });
+}
+
+// Group calls (voice only)
+
+#ifndef DISABLE_TGCALLS
+struct GroupCallContext {
+  std::unique_ptr<tgcalls::GroupInstanceCustomImpl> instance;
+  std::shared_ptr<JniWrapper> javaController;
+};
+
+// Descriptions of audio are answered at once, there is nothing to cancel
+class DoneDescriptionTask final : public tgcalls::RequestMediaChannelDescriptionTask {
+public:
+  void cancel () override {}
+};
+#endif
+
+JNI_OBJECT_FUNC(jlong, voip_GroupCallController, newInstance) {
+#ifndef DISABLE_TGCALLS
+  if (!tgcalls::initialize(env)) {
+    return 0;
+  }
+
+  std::shared_ptr<JniWrapper> javaController = std::make_shared<JniWrapper>(env, thiz);
+
+  tgcalls::GroupInstanceDescriptor descriptor;
+  descriptor.threads = tgcalls::StaticThreads::getThreads();
+  descriptor.config.need_log = false;
+  descriptor.initialEnableNoiseSuppression = true;
+  descriptor.networkStateUpdated = [javaController](tgcalls::GroupNetworkState state) {
+    bool isConnected = state.isConnected;
+    javaController->runSafely([javaController, isConnected](JNIEnv *env) {
+      javaController->callVoid(env, "handleNetworkState", (jboolean) (isConnected ? JNI_TRUE : JNI_FALSE));
+    });
+  };
+  descriptor.requestMediaChannelDescriptions = [](
+    std::vector<uint32_t> const &ssrcs,
+    std::function<void(std::vector<tgcalls::MediaChannelDescription> &&)> completion
+  ) -> std::shared_ptr<tgcalls::RequestMediaChannelDescriptionTask> {
+    std::vector<tgcalls::MediaChannelDescription> descriptions;
+    for (uint32_t ssrc : ssrcs) {
+      tgcalls::MediaChannelDescription description;
+      description.type = tgcalls::MediaChannelDescription::Type::Audio;
+      description.audioSsrc = ssrc;
+      descriptions.push_back(description);
+    }
+    completion(std::move(descriptions));
+    return std::make_shared<DoneDescriptionTask>();
+  };
+  descriptor.createAudioDeviceModule = [](webrtc::TaskQueueFactory *taskQueueFactory) {
+    webrtc::EnvironmentFactory environmentFactory;
+    environmentFactory.Set(taskQueueFactory);
+    return webrtc::CreateAndroidAudioDeviceModule(
+      environmentFactory.Create(),
+      webrtc::AudioDeviceModule::kPlatformDefaultAudio
+    );
+  };
+
+  auto *context = new GroupCallContext;
+  context->javaController = javaController;
+  context->instance = std::make_unique<tgcalls::GroupInstanceCustomImpl>(std::move(descriptor));
+  context->instance->setIsMuted(true);
+  return jni::ptr_to_jlong(context);
+#else
+  return 0;
+#endif
+}
+
+JNI_OBJECT_FUNC(void, voip_GroupCallController, requestJoinPayload, jlong ptr) {
+#ifndef DISABLE_TGCALLS
+  auto context = jni::jlong_to_ptr<GroupCallContext *>(ptr);
+  if (context == nullptr) {
+    return;
+  }
+  auto javaController = context->javaController;
+  context->instance->emitJoinPayload([javaController](tgcalls::GroupJoinPayload const &payload) {
+    uint32_t audioSsrc = payload.audioSsrc;
+    std::string json = payload.json;
+    javaController->runSafely([javaController, audioSsrc, json](JNIEnv *env) {
+      jstring jJson = jni::to_jstring(env, json);
+      jmethodID methodId = env->GetMethodID(javaController->clazz, "handleJoinPayload", "(ILjava/lang/String;)V");
+      env->CallVoidMethod(javaController->thiz, methodId, (jint) audioSsrc, jJson);
+      env->DeleteLocalRef(jJson);
+    });
+  });
+#endif
+}
+
+JNI_OBJECT_FUNC(void, voip_GroupCallController, applyJoinResponse, jlong ptr, jstring jPayload) {
+#ifndef DISABLE_TGCALLS
+  auto context = jni::jlong_to_ptr<GroupCallContext *>(ptr);
+  if (context != nullptr) {
+    context->instance->setConnectionMode(tgcalls::GroupConnectionMode::GroupConnectionModeRtc);
+    context->instance->setJoinResponsePayload(jni::from_jstring(env, jPayload));
+  }
+#endif
+}
+
+JNI_OBJECT_FUNC(void, voip_GroupCallController, updateMuted, jlong ptr, jboolean jMuted) {
+#ifndef DISABLE_TGCALLS
+  auto context = jni::jlong_to_ptr<GroupCallContext *>(ptr);
+  if (context != nullptr) {
+    context->instance->setIsMuted(jMuted == JNI_TRUE);
+  }
+#endif
+}
+
+JNI_OBJECT_FUNC(void, voip_GroupCallController, destroyInstance, jlong ptr) {
+#ifndef DISABLE_TGCALLS
+  auto context = jni::jlong_to_ptr<GroupCallContext *>(ptr);
+  if (context != nullptr) {
+    context->javaController->releaseReference(env);
+    context->instance->stop([]() {});
+    delete context;
+  }
+#endif
 }
 
 JNI_FUNC(jobjectArray, getTgCallsVersions) {

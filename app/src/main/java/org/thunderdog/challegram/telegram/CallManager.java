@@ -45,6 +45,7 @@ import org.thunderdog.challegram.data.TD;
 import org.thunderdog.challegram.navigation.NavigationController;
 import org.thunderdog.challegram.navigation.ViewController;
 import org.thunderdog.challegram.receiver.CallBroadcastReceiver;
+import org.thunderdog.challegram.service.GroupCallService;
 import org.thunderdog.challegram.service.TGCallService;
 import org.thunderdog.challegram.theme.Theme;
 import org.thunderdog.challegram.tool.Intents;
@@ -772,6 +773,7 @@ debugCall id:long debug:string = Ok;
     }
     context.context().closeAllMedia(false);
     final boolean isVideo = videoCallUserId == userId;
+    GroupCallService.leaveCurrent();
     videoCallUserId = 0;
     context.tdlib().send(new TdApi.CreateCall(userId, VoIP.getProtocol(), isVideo), (callId, error) -> {
       if (error != null) {
@@ -818,6 +820,7 @@ debugCall id:long debug:string = Ok;
         return;
       }
       Log.v(Log.TAG_VOIP, "#%d: AcceptCall requested", callId);
+      GroupCallService.leaveCurrent();
       startServiceIfMissing(true);
       tdlib.client().send(new TdApi.AcceptCall(callId, VoIP.getProtocol()), object -> Log.v(Log.TAG_VOIP, "#%d: AcceptCall completed: %s", callId, object));
     }

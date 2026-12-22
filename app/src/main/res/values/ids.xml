@@ -1499,4 +1499,5 @@
   <item type="id" name="btn_callCamera" />
   <item type="id" name="btn_callSwitchCamera" />
   <item type="id" name="more_btn_videoCall" />
+  <item type="id" name="btn_joinVoiceChat" />
 </resources>
