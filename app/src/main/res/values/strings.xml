@@ -9,11 +9,11 @@
   <string name="Page5Title">Secure</string>
   <string name="Page6Title">Cloud-Based</string>
   <string name="Page1Message">The world\'s **fastest** messaging app.\nIt is **free** and **secure**.</string>
-  <string name="Page2Message">**Telegram** delivers messages\nfaster than any other application.</string>
-  <string name="Page3Message">**Telegram** provides free unlimited\ncloud storage for chats and media.</string>
-  <string name="Page4Message">**Telegram** has no limits on\nthe size of your media and chats.</string>
-  <string name="Page5Message">**Telegram** keeps your messages\nsafe from hacker attacks.</string>
-  <string name="Page6Message">**Telegram** lets you access your\nmessages from multiple devices.</string>
+  <string name="Page2Message">**Tele Messenger** delivers your messages\nquickly over Telegram\'s network.</string>
+  <string name="Page3Message">**Tele Messenger** keeps your chats and media\nin free Telegram cloud storage.</string>
+  <string name="Page4Message">**Tele Messenger** lets you send large media\nand keep large chats.</string>
+  <string name="Page5Message">**Tele Messenger** uses Telegram\'s encryption\nto protect your messages.</string>
+  <string name="Page6Message">**Tele Messenger** works with your messages\nfrom multiple devices.</string>
   <string name="StartMessaging">Start Messaging</string>
 
   <string name="network_Connecting">Connecting…</string>
@@ -518,7 +518,7 @@
   <string name="PasscodeInvalidPin">Invalid PIN</string>
   <string name="PasscodeInvalidPattern">Invalid Pattern</string>
 
-  <string name="ChangePasscodeInfo">When a passcode is set, a lock icon appears above your chat list. Tap it to lock your Telegram app.\n\nNote: if you forget your passcode, you\'ll need to log out or reinstall the app. All your Secret Chats will be lost.</string>
+  <string name="ChangePasscodeInfo">When a passcode is set, a lock icon appears above your chat list. Tap it to lock your Tele Messenger app.\n\nNote: if you forget your passcode, you\'ll need to log out or reinstall the app. All your Secret Chats will be lost.</string>
   <string name="AutoLock">Auto-Lock</string>
   <string name="AutoLockDisabled">Disabled</string>
   <string name="AutoLockInstant">Instant</string>
@@ -1803,7 +1803,7 @@
   <string name="VoiceCallPrivacyDesc">Choose exactly who can and can\'t call you.</string>
   <string name="Ringtone">Ringtone</string>
   <string name="RingtoneSilent">Silent</string>
-  <string name="RingtoneTelegramCall">Telegram Call</string>
+  <string name="RingtoneTelegramCall">Tele Messenger Call</string>
   <string name="RingtoneSystemDefault">System Default</string>
   <string name="Calls">Calls</string>
   <string name="Allow">Allow</string>
@@ -1858,8 +1858,8 @@
   <string name="VoipUnknown">Call answered</string>
   <string name="VoipBusy">Line Busy</string>
   <string name="VoipDisconnect">Disconnected</string>
-  <string name="VoipBranding">Telegram Call</string>
-  <string name="CallBrandingIncoming">Incoming Telegram Call</string>
+  <string name="VoipBranding">Tele Messenger Call</string>
+  <string name="CallBrandingIncoming">Incoming Tele Messenger Call</string>
   <string name="OnMobileNetwork">On Mobile Network</string>
   <string name="OnRoaming">While Roaming</string>
   <string name="UseLessDataAlways">Always</string>
@@ -2718,7 +2718,7 @@
   <string name="RecoveryCodeResent">The verification code has been resent to your email.</string>
   <string name="RecoveryCodeSentEmailUnknown">We\'ve sent you a 6-digit recovery code. Please check your email and enter it here.</string>
   <string name="RestoreEmailTroubleUnknown">Having trouble accessing your email?</string>
-  <string name="VoipInCallBranding">Telegram Call</string>
+  <string name="VoipInCallBranding">Tele Messenger Call</string>
   <string name="PhoneCall">Phone Call</string>
   <string name="SetAsCurrent">Set as current</string>
   <string name="ArchiveStickerSet">Archive sticker set %1$s? You can restore it later in Settings &gt; Stickers &gt; Archived.</string>
@@ -3787,10 +3787,10 @@
 
   <string name="ResetNotificationsConfirm">Reset all notification settings, including custom notification settings for your contacts, groups and channels?</string>
 
-  <string name="NotificationsGuideBlockedApp">Notifications from Telegram are blocked in system settings.\n\nTo enable them:\n• Tap **System Notification Settings**.\n• Turn notifications on.</string>
+  <string name="NotificationsGuideBlockedApp">Notifications from Tele Messenger are blocked in system settings.\n\nTo enable them:\n• Tap **System Notification Settings**.\n• Turn notifications on.</string>
   <string name="NotificationsGuideBlockedCategory">Notifications for the current account are blocked in system settings.\n\nTo enable them:\n• Tap **System Notification Settings**\n• Find the "%1$s" notification category\n• Turn the toggle on to unblock notifications.</string>
-  <string name="NotificationsGuideBlockedAll">Notifications from Telegram are blocked in your device settings.\n\nTo enable notifications:\n• Tap **System Notification Settings**.\n• Turn on **Show Notifications**.</string>
-  <string name="NotificationsGuidePermission">Notifications from Telegram are blocked in your system settings.\n\nTo enable them:\n• Go to system settings – Apps – Tele Messenger.\n• Tap Notifications and turn them on.</string>
+  <string name="NotificationsGuideBlockedAll">Notifications from Tele Messenger are blocked in your device settings.\n\nTo enable notifications:\n• Tap **System Notification Settings**.\n• Turn on **Show Notifications**.</string>
+  <string name="NotificationsGuidePermission">Notifications from Tele Messenger are blocked in your system settings.\n\nTo enable them:\n• Go to system settings – Apps – Tele Messenger.\n• Tap Notifications and turn them on.</string>
   <string name="NotificationsGuideBackgroundRestricted">Notifications about new messages may not show until you open the app: background activity of **Tele Messenger** is restricted in the battery settings of your phone.\n\nTo enable them:\n• Tap **App Info**.\n• Tap **Battery** or **App battery usage**.\n• Lift the background restriction for **Tele Messenger**.</string>
   <string name="NotificationsGuideSyncGlobalOff">Notifications may not arrive while the app is closed: data sync is turned off in system settings.\n\nData sync may be implicitly turned off by the battery optimization mode on your device.\n\nTap **Turn on data sync** to enable them.</string>
   <string name="NotificationsGuideSyncAppOff">Notifications may not arrive while the app is closed: data sync is turned off for Tele Messenger.\n\nData sync may be implicitly turned off by the battery optimization mode on your device.\n\nTap **Turn on data sync** to enable them.</string>
@@ -3954,7 +3954,7 @@
   <string name="SendVideoError">Unsupported video format. Try using less video options or sending this video as a file. See log for details.</string>
 
   <string name="Optimizing">Optimizing Database</string>
-  <string name="OptimizingInfo">Telegram optimizes the database after an update. Please wait. This operation may take a while.</string>
+  <string name="OptimizingInfo">Tele Messenger optimizes the database after an update. Please wait. This operation may take a while.</string>
 
   <string name="ShareContentUnsupported">Sorry, this type of media is not yet supported.</string>
 
@@ -4856,7 +4856,7 @@
   <string name="PsaHideConfirm">Hide %1$s?</string>
   <string name="PsaHideConfirmCovid">Hide COVID-19 notifications from %1$s?</string>
 
-  <string name="ProxySponsorAlert">This channel is shown by your proxy server. To remove this channel from your chat list, disable the proxy in Telegram Settings.</string>
+  <string name="ProxySponsorAlert">This channel is shown by your proxy server. To remove this channel from your chat list, disable the proxy in Tele Messenger Settings.</string>
 
   <string name="DebugVerbosity">Verbosity Level</string>
   <string name="DebugLogTags">Log Tags</string>
@@ -5256,9 +5256,9 @@
   <string name="CallsOffForDevice">Incoming calls don\'t come to this device, as they\'re turned off for it in Settings — Devices.</string>
   <string name="CallsOffForDeviceAction">Allow incoming calls for this device</string>
   <string name="CallsAllowedForDevice">Incoming calls now come to this device</string>
-  <string name="CallProblemPermissionGuide">Incoming calls from Telegram don\'t show outside the app: you can see and answer them only when you are using the app, and outside it they may not even ring.\n\nTo enable them:\n• Go to system settings – Apps – Tele Messenger.\n• Tap Notifications and turn them on.</string>
-  <string name="CallProblemBlockedAllGuide">Incoming calls from Telegram don\'t show outside the app: you can see and answer them only when you are using the app, and outside it they may not even ring.\n\nTo enable them:\n• Tap **System Notification Settings**.\n• Turn on **Show Notifications**.</string>
-  <string name="CallProblemBlockedAppGuide">Incoming calls from Telegram don\'t show outside the app: you can see and answer them only when you are using the app, and outside it they may not even ring.\n\nTo enable them:\n• Tap **System Notification Settings**.\n• Turn notifications on.</string>
+  <string name="CallProblemPermissionGuide">Incoming calls from Tele Messenger don\'t show outside the app: you can see and answer them only when you are using the app, and outside it they may not even ring.\n\nTo enable them:\n• Go to system settings – Apps – Tele Messenger.\n• Tap Notifications and turn them on.</string>
+  <string name="CallProblemBlockedAllGuide">Incoming calls from Tele Messenger don\'t show outside the app: you can see and answer them only when you are using the app, and outside it they may not even ring.\n\nTo enable them:\n• Tap **System Notification Settings**.\n• Turn on **Show Notifications**.</string>
+  <string name="CallProblemBlockedAppGuide">Incoming calls from Tele Messenger don\'t show outside the app: you can see and answer them only when you are using the app, and outside it they may not even ring.\n\nTo enable them:\n• Tap **System Notification Settings**.\n• Turn notifications on.</string>
   <string name="CallProblemSyncGlobalOffGuide">Incoming calls may not come while the app is closed: data sync is turned off in system settings.\n\nData sync may be implicitly turned off by the battery optimization mode on your device.\n\nTap **Turn on data sync** to enable them.</string>
   <string name="CallProblemSyncAppOffGuide">Incoming calls may not come while the app is closed: data sync is turned off for Tele Messenger.\n\nData sync may be implicitly turned off by the battery optimization mode on your device.\n\nTap **Turn on data sync** to enable them.</string>
   <string name="CallProblemFirebaseUnavailableGuide">Incoming calls may not arrive at all: Google Play Services are unavailable.\n\nTo enable them:\n• Tap **Get Google Play Services**.\n• Install or update them.</string>
@@ -5267,7 +5267,7 @@
   <string name="CallProblemFullScreenSteps">To enable them:\n• Tap **Allow calls on the lock screen**.\n• Turn on **Allow full-screen notifications from this app**.</string>
   <string name="CallProblemFullScreenStepsSamsung">To enable them:\n• Tap **Allow calls on the lock screen**.\n• Turn on **Allow permission**.</string>
   <string name="CallProblemBlockedCategoryGuide">Incoming calls of this account may not ring while the app is in the background, and missed calls don\'t show: notifications for this account are blocked in system settings.\n\nTo enable them:\n• Tap **System Notification Settings**.\n• Turn on the category of this account.</string>
-  <string name="CallProblemBackgroundGuide">Incoming calls from Telegram may only ring without showing while the app is in the background or closed: background activity of **Tele Messenger** is restricted in the battery settings of your phone.\n\nTo enable them:\n• Tap **App Info**.\n• Tap **Battery** or **App battery usage**.\n• Lift the background restriction for **Tele Messenger**.</string>
+  <string name="CallProblemBackgroundGuide">Incoming calls from Tele Messenger may only ring without showing while the app is in the background or closed: background activity of **Tele Messenger** is restricted in the battery settings of your phone.\n\nTo enable them:\n• Tap **App Info**.\n• Tap **Battery** or **App battery usage**.\n• Lift the background restriction for **Tele Messenger**.</string>
   <string name="CallProblemChannel">Silenced in system settings</string>
   <string name="CallProblemChannelAction">Incoming Calls Settings</string>
   <string name="CallProblemAppChannel">Don\'t pop up on screen</string>

@@ -52,8 +52,11 @@ public final class TelegramCallRingtone {
   private static final String KEY_INSTALLED = "telegram_call_installed";
   private static final String KEY_RINGTONE = "telegram_call_ringtone";
   private static final String KEY_NOTIFICATION = "telegram_call_notification";
-  private static final String FILE_NAME = "Telegram Call.ogg";
-  private static final String TITLE = "Telegram Call";
+  private static final String FILE_NAME = "Tele Messenger Call.ogg";
+  private static final String TITLE = "Tele Messenger Call";
+  // Names of the copies made by earlier versions, which stay as they may be chosen as a sound
+  private static final String OLD_FILE_NAME = "Telegram Call.ogg";
+  private static final String OLD_TITLE = "Telegram Call";
   private static final String MIME_TYPE = "audio/ogg";
 
   private static boolean isAttempted;
@@ -111,9 +114,9 @@ public final class TelegramCallRingtone {
   }
 
   private static boolean hasCopy (Uri uri, String condition) {
-    String selection = condition + MediaStore.MediaColumns.DISPLAY_NAME + " = ?";
+    String selection = condition + MediaStore.MediaColumns.DISPLAY_NAME + " IN (?, ?)";
     try (Cursor cursor = AppContext.get().getContentResolver().query(uri,
-      new String[] {MediaStore.MediaColumns._ID}, selection, new String[] {FILE_NAME}, null)) {
+      new String[] {MediaStore.MediaColumns._ID}, selection, new String[] {FILE_NAME, OLD_FILE_NAME}, null)) {
       return cursor != null && cursor.moveToFirst();
     } catch (Throwable t) {
       Log.e("Unable to find the copy of Telegram Call", t);
@@ -134,7 +137,7 @@ public final class TelegramCallRingtone {
     // Pickers add the title to the URIs of their lists, by which a copy of an earlier install,
     // out of this one's sight, is Telegram Call too, and an id given to another file isn't
     String title = uri.getQueryParameter(MediaStore.MediaColumns.TITLE);
-    return title != null ? TITLE.equals(title) :
+    return title != null ? TITLE.equals(title) || OLD_TITLE.equals(title) :
       isCopy(uri, KEY_RINGTONE) || isCopy(uri, KEY_NOTIFICATION);
   }
 

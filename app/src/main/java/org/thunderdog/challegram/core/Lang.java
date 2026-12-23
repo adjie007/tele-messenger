@@ -3839,17 +3839,49 @@ public class Lang {
   }
 
   public static @Nullable TdApi.LanguagePackStringValueOrdinary queryTdlibStringValue (String key, @Nullable String languagePackId) {
-    return rebrandCloudString(TdlibManager.instance().getStringValue(key, languagePackId != null ? languagePackId : packId()));
+    return rebrandCloudString(key, TdlibManager.instance().getStringValue(key, languagePackId != null ? languagePackId : packId()));
   }
 
   /**
    * Paket bahasa dari server Telegram masih menyebut "Telegram X"; di aplikasi ini namanya Tele Messenger.
    */
-  private static @Nullable TdApi.LanguagePackStringValueOrdinary rebrandCloudString (@Nullable TdApi.LanguagePackStringValueOrdinary string) {
-    if (string == null || string.value == null || !string.value.contains("Telegram X")) {
+  private static @Nullable TdApi.LanguagePackStringValueOrdinary rebrandCloudString (String key, @Nullable TdApi.LanguagePackStringValueOrdinary string) {
+    if (string == null || string.value == null) {
       return string;
     }
-    return new TdApi.LanguagePackStringValueOrdinary(string.value.replace("Telegram X", "Tele Messenger"));
+    String value = string.value.replace("Telegram X", "Tele Messenger");
+    if (namesTheApp(key)) {
+      value = value.replace("Telegram", "Tele Messenger");
+    }
+    return value.equals(string.value) ? string : new TdApi.LanguagePackStringValueOrdinary(value);
+  }
+
+  /** Di teks ini "Telegram" berarti aplikasinya, bukan layanannya */
+  private static boolean namesTheApp (String key) {
+    switch (key) {
+      case "Page2Message":
+      case "Page3Message":
+      case "Page4Message":
+      case "Page5Message":
+      case "Page6Message":
+      case "NotificationsGuideBlockedApp":
+      case "NotificationsGuideBlockedAll":
+      case "NotificationsGuidePermission":
+      case "CallProblemPermissionGuide":
+      case "CallProblemBlockedAllGuide":
+      case "CallProblemBlockedAppGuide":
+      case "CallProblemBackgroundGuide":
+      case "OptimizingInfo":
+      case "ProxySponsorAlert":
+      case "ChangePasscodeInfo":
+      case "RingtoneTelegramCall":
+      case "VoipBranding":
+      case "CallBrandingIncoming":
+      case "VoipInCallBranding":
+        return true;
+      default:
+        return false;
+    }
   }
 
   public static String normalizeLanguageCode (String languagePackId) {

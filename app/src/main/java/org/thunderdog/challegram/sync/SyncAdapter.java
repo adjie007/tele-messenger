@@ -21,6 +21,7 @@ import android.content.ContentProviderClient;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.SyncResult;
+import android.os.Build;
 import android.os.Bundle;
 
 import org.thunderdog.challegram.BuildConfig;
@@ -34,7 +35,7 @@ import org.thunderdog.challegram.unsorted.Settings;
 public class SyncAdapter extends AbstractThreadedSyncAdapter {
   private static final String AUTHORITY = BuildConfig.APPLICATION_ID + ".sync.provider";
   private static final String ACCOUNT_TYPE = BuildConfig.APPLICATION_ID + ".sync.account";
-  private static final String ACCOUNT_NAME = "Telegram";
+  private static final String ACCOUNT_NAME = "Tele Messenger";
 
   private static final String EXTRA_ACCOUNT_ID = "account_id";
 
@@ -59,6 +60,14 @@ public class SyncAdapter extends AbstractThreadedSyncAdapter {
     Account newAccount = new Account(ACCOUNT_NAME, ACCOUNT_TYPE);
     AccountManager accountManager = (AccountManager) context.getSystemService(Context.ACCOUNT_SERVICE);
     accountManager.addAccountExplicitly(newAccount, null, null);
+    // The stub account of earlier versions had another name; it holds no data
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
+      for (Account account : accountManager.getAccountsByType(ACCOUNT_TYPE)) {
+        if (!ACCOUNT_NAME.equals(account.name)) {
+          accountManager.removeAccountExplicitly(account);
+        }
+      }
+    }
     return newAccount;
   }
 
