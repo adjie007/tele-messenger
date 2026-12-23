@@ -20,3 +20,6 @@ obj
 /tests
 
 libc++_shared.so
+
+# Instruksi lokal untuk Claude Code
+CLAUDE.md
