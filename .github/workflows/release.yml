@@ -140,4 +140,4 @@ jobs:
           SHA=$(cut -d' ' -f1 "${{ steps.apk.outputs.path }}.sha256")
           gh release create "$GITHUB_REF_NAME" "${{ steps.apk.outputs.path }}" \
             --title "Tele Messenger ${GITHUB_REF_NAME#v}" \
-            --notes "Dibangun otomatis oleh GitHub Actions. SHA-256: $SHA"
+            --notes "Aplikasi tidak resmi yang memakai Telegram API, tidak berafiliasi dengan Telegram. Dibangun otomatis oleh GitHub Actions. SHA-256: $SHA"
