@@ -13,7 +13,7 @@ Tele Messenger is a fork of [Telegram X](https://github.com/TGX-Android/Telegram
 * **Hidden Chats (Vault):** hide selected chats on the device and unlock them with a PIN and/or fingerprint. Vault data is encrypted (AES-GCM) and stored only on the device. Nothing changes on Telegram's servers.
 * **Hide the "All" tab** with a single setting; turning it off asks for the PIN/fingerprint while the Vault is enabled.
 * **Hidden Chats menu item** in the side menu, above Contacts, to open the Vault.
-* **Chat export** to HTML with media, shared as a ZIP.
+* **Chat export** to HTML with media, shared as a ZIP. Secret chats, protected content and self-destructing messages are not exported.
 * **Automatic updates from GitHub Releases**, including a *Check for updates* button in Settings.
 * New name and icon (Tele Messenger).
 

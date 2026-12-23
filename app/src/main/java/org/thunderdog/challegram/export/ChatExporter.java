@@ -77,7 +77,13 @@ public final class ChatExporter {
 
   /** Titik masuk dari UI. Chat tersembunyi di Brankas wajib membuka Brankas lebih dulu. */
   public static void start (@NonNull ViewController<?> parent, @NonNull Tdlib tdlib, long chatId) {
-    if (chatId == 0 || tdlib.chat(chatId) == null) {
+    TdApi.Chat chat = chatId != 0 ? tdlib.chat(chatId) : null;
+    if (chat == null) {
+      return;
+    }
+    // Isi yang tidak boleh disimpan tidak boleh pula keluar lewat ekspor
+    if (chat.hasProtectedContent || chat.type.getConstructor() == TdApi.ChatTypeSecret.CONSTRUCTOR) {
+      UI.showToast(Lang.getString(R.string.ExportNotAllowed), android.widget.Toast.LENGTH_LONG);
       return;
     }
     final Runnable run = () -> {
@@ -147,12 +153,15 @@ public final class ChatExporter {
           if (!seen.add(message.id)) {
             continue;
           }
-          renderMessage(message, html);
-          added++;
-          messageCount++;
           if (oldestId == 0 || message.id < oldestId) {
             oldestId = message.id;
           }
+          added++;
+          if (!canExport(message)) {
+            continue;
+          }
+          renderMessage(message, html);
+          messageCount++;
         }
         if (added == 0) {
           break;
@@ -191,6 +200,11 @@ public final class ChatExporter {
       partsDir.delete();
     }
     return zipFile;
+  }
+
+  /** Pesan yang dilindungi atau yang akan hancur sendiri tidak disimpan */
+  private static boolean canExport (TdApi.Message message) {
+    return message.canBeSaved && message.selfDestructType == null && message.autoDeleteIn == 0;
   }
 
   // ---- HTML ----

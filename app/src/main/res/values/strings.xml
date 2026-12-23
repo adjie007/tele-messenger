@@ -8,7 +8,7 @@
   <string name="Page4Title">Powerful</string>
   <string name="Page5Title">Secure</string>
   <string name="Page6Title">Cloud-Based</string>
-  <string name="Page1Message">The world\'s **fastest** messaging app.\nIt is **free** and **secure**.</string>
+  <string name="Page1Message">An **unofficial** app using the **Telegram API**.\nIt is **free** and **secure**.</string>
   <string name="Page2Message">**Tele Messenger** delivers your messages\nquickly over Telegram\'s network.</string>
   <string name="Page3Message">**Tele Messenger** keeps your chats and media\nin free Telegram cloud storage.</string>
   <string name="Page4Message">**Tele Messenger** lets you send large media\nand keep large chats.</string>
@@ -6188,6 +6188,7 @@
 
   <string name="ExportChat">Export chat</string>
   <string name="ExportStarted">Exporting chat to a ZIP file. Progress is shown in the notification.</string>
+  <string name="ExportNotAllowed">This chat doesn\'t allow saving its content, so it can\'t be exported.</string>
   <string name="ExportAlreadyRunning">Another export is already running.</string>
   <string name="ExportProgress">%1$d messages, %2$d files</string>
   <string name="ExportDone">Export finished: %1$d messages, %2$d files. Tap to share or save.</string>

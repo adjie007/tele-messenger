@@ -3849,6 +3849,10 @@ public class Lang {
     if (string == null || string.value == null) {
       return string;
     }
+    // Slide pertama wajib menyebut pemakaian API Telegram, jadi teks bawaan yang dipakai
+    if (key.equals("Page1Message")) {
+      return null;
+    }
     String value = string.value.replace("Telegram X", "Tele Messenger");
     if (namesTheApp(key)) {
       value = value.replace("Telegram", "Tele Messenger");
