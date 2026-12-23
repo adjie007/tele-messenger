@@ -44,7 +44,7 @@ This project follows the [Telegram API Terms of Service](https://core.telegram.o
 Every APK build on GitHub is a release with a new tag. Do not build through a manual `workflow_dispatch` run, because it produces only an artifact and no GitHub Release.
 
 1. Increase `version.app` in `version.properties` by 1.
-2. Commit, then create the tag `v0.29.3.<version.app>`. The last number must equal `version.app`, or the workflow fails at *Check tag matches app version*.
+2. Commit, then create the tag `v1.0.<version.app>`. The last number must equal `version.app`, or the workflow fails at *Check tag matches app version*.
 3. Push straight to `main`, with no branch: `git push tele HEAD:main <tag>`. The tag push starts [release.yml](.github/workflows/release.yml), which builds the APK and publishes a GitHub Release with the SHA-256.
 4. Push only to the `tele` remote (`adjie007/tele-messenger`), never to `origin` (upstream Telegram X).
 

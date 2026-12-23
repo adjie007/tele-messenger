@@ -1,6 +1,6 @@
 name: Build & Release APK
 
-# Dipicu saat tag versi di-push (mis. v0.29.3.1842) atau manual dari tab Actions.
+# Dipicu saat tag versi di-push (mis. v1.0.1859) atau manual dari tab Actions.
 on:
   push:
     tags: ['v*']
