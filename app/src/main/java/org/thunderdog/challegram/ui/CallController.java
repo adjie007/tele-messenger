@@ -984,8 +984,13 @@ public class CallController extends ViewController<CallController.Arguments> imp
       if (!isClosed && videoView != null && call.isVideo && !didPrepareVideo && isFocused() &&
         call.state.getConstructor() == TdApi.CallStateReady.CONSTRUCTOR) {
         didPrepareVideo = true;
-        requestCameraForCall();
-        useSpeakerForVideo();
+        // Posted: changing call settings iterates the listener list that is calling us now
+        UI.post(() -> {
+          if (!isClosed && !isDestroyed() && !TD.isFinished(this.call)) {
+            requestCameraForCall();
+            useSpeakerForVideo();
+          }
+        });
       }
     }
   }

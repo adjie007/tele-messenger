@@ -1719,7 +1719,8 @@ public class TGCallService extends Service implements
           am.stopBluetoothSco();
         }
       }
-      notifyAudioSettingsChanged();
+      // Posted: we may be inside a call settings notification, which can't be re-entered
+      UI.post(this::notifyAudioSettingsChanged);
     }
   }
 
