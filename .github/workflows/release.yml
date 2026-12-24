@@ -38,6 +38,11 @@ jobs:
           lfs: true
           fetch-depth: 1
 
+      # Fixes to libraries of submodules we don't own. The build fails when one stops applying
+      - name: Patch submodules
+        run: |
+          git -C app/jni/tgvoip/third_party/tgcalls apply --verbose "$PWD/app/jni/patches/tgcalls-reoffer-after-glare.patch"
+
       - name: Check tag matches app version
         if: startsWith(github.ref, 'refs/tags/v')
         run: |

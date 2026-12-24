@@ -1,0 +1,13 @@
+diff --git a/tgcalls/v2/ContentNegotiation.cpp b/tgcalls/v2/ContentNegotiation.cpp
+index 8d2bc2f..228ff3d 100644
+--- a/tgcalls/v2/ContentNegotiation.cpp
++++ b/tgcalls/v2/ContentNegotiation.cpp
+@@ -432,6 +432,8 @@ std::unique_ptr<ContentNegotiationContext::NegotiationContents> ContentNegotiati
+             // race condition detected — call initiator wins
+             if (!_isOutgoing) {
+                 _pendingOutgoingOffer.reset();
++                // The dropped offer still has to be made, or our video is never announced
++                _needNegotiation = true;
+                 return getAnswer(std::move(remoteNegotiationContent));
+             } else {
+                 return nullptr;
