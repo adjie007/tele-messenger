@@ -10,7 +10,6 @@ import org.webrtc.CameraEnumerator
 import org.webrtc.CameraVideoCapturer
 import org.webrtc.CapturerObserver
 import org.thunderdog.challegram.unsorted.AppContext
-import org.thunderdog.challegram.voip.VideoPerformance
 import org.webrtc.EglBase
 import org.webrtc.SurfaceTextureHelper
 import org.webrtc.VideoFrame
@@ -84,11 +83,7 @@ class VideoCapturerDevice(screencast: Boolean) {
     if (isReleased || isCapturing == needCapturing) return
     try {
       if (needCapturing) {
-        if (VideoPerformance.isLowEnd(AppContext.get())) {
-          capturer.startCapture(640, 360, 24)
-        } else {
-          capturer.startCapture(1280, 720, 30)
-        }
+        capturer.startCapture(1280, 720, 30)
       } else {
         capturer.stopCapture()
       }

@@ -27,7 +27,6 @@ import org.thunderdog.challegram.tool.Intents;
 import org.thunderdog.challegram.tool.UI;
 import org.thunderdog.challegram.voip.GroupCallController;
 import org.thunderdog.challegram.voip.VoIP;
-import org.thunderdog.challegram.voip.VideoPerformance;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -54,7 +53,6 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
   private boolean isJoined, isConnected, isMuted = true, isMutedByAdmin;
   private boolean isCameraWanted, isCameraOn, isViewVisible;
   private static final int MAX_VIDEOS = 4;
-  private static final int MAX_VIDEOS_LOW_END = 2;
   public static final String SELF_VIDEO = "self";
   private @Nullable TdApi.MessageSender self;
   private final Map<String, TdApi.GroupCallParticipant> participants = new LinkedHashMap<>();
@@ -307,7 +305,7 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
     for (int pass = 0; pass < 2; pass++) {
       for (TdApi.GroupCallParticipant participant : list) {
         TdApi.GroupCallParticipantVideoInfo info = pass == 0 ? participant.screenSharingVideoInfo : participant.videoInfo;
-        if (!participant.isCurrentUser && info != null && !info.isPaused && videos.size() < (VideoPerformance.isLowEnd(this) ? MAX_VIDEOS_LOW_END : MAX_VIDEOS)) {
+        if (!participant.isCurrentUser && info != null && !info.isPaused && videos.size() < MAX_VIDEOS) {
           videos.add(new Video(participant, info));
         }
       }
