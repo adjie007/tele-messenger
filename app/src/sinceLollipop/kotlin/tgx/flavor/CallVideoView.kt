@@ -140,6 +140,9 @@ class CallVideoView(context: Context) : FrameLayout(context), CallVideo.Listener
     @Volatile
     private var remoteTarget: VideoSink? = null
 
-    val remoteSink = VideoSink { frame -> remoteTarget?.onFrame(frame) }
+    val remoteSink = VideoSink { frame ->
+      CallVideo.onRemoteFrame(frame.rotatedWidth, frame.rotatedHeight)
+      remoteTarget?.onFrame(frame)
+    }
   }
 }

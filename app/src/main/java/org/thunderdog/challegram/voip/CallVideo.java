@@ -29,6 +29,10 @@ public final class CallVideo {
   private static int callId;
   private static boolean isCameraWanted, isViewVisible, isCameraOn, isRemoteActive;
   private static boolean isCompact;
+  // Whether the other party has reported the state of its video, and whether its video arrives
+  private static boolean isRemoteStateKnown, hasRemoteFrames;
+  private static volatile boolean isRemoteFrameSeen;
+  private static final String TAG = "CallVideo";
   private static @Nullable TgCallsController controller;
   private static @Nullable Listener listener;
 
@@ -39,8 +43,14 @@ public final class CallVideo {
     if (callId != call.id) {
       callId = call.id;
       isCameraWanted = call.isVideo;
-      isCameraOn = isRemoteActive = false;
+      isCameraOn = false;
+      resetRemoteVideo();
     }
+  }
+
+  private static void resetRemoteVideo () {
+    isRemoteActive = isRemoteStateKnown = hasRemoteFrames = false;
+    isRemoteFrameSeen = false;
   }
 
   public static void setListener (@Nullable Listener newListener) {
@@ -56,7 +66,20 @@ public final class CallVideo {
   }
 
   public static boolean isRemoteActive () {
-    return isRemoteActive;
+    // The report of the other party may not reach us, while its video does
+    return isRemoteStateKnown ? isRemoteActive : hasRemoteFrames;
+  }
+
+  /** Every frame of the video of the other party, on a thread of the decoder */
+  public static void onRemoteFrame (int width, int height) {
+    if (!isRemoteFrameSeen) {
+      isRemoteFrameSeen = true;
+      android.util.Log.i(TAG, "First remote frame: " + width + "x" + height);
+      UI.post(() -> {
+        hasRemoteFrames = true;
+        notifyListener();
+      });
+    }
   }
 
   /** In the small window of picture-in-picture */
@@ -82,7 +105,9 @@ public final class CallVideo {
   static void attach (@NonNull TgCallsController newController, @NonNull TdApi.Call call) {
     prepare(call);
     controller = newController;
-    isCameraOn = isRemoteActive = false;
+    isCameraOn = false;
+    resetRemoteVideo();
+    android.util.Log.i(TAG, "Call started, library version " + newController.getLibraryVersion());
     Object sink = Flavor.getRemoteVideoSink();
     if (sink != null) {
       newController.setVideoSink(sink);
@@ -94,7 +119,8 @@ public final class CallVideo {
     if (controller == oldController) {
       Flavor.releaseCallCamera();
       controller = null;
-      isCameraOn = isRemoteActive = false;
+      isCameraOn = false;
+      resetRemoteVideo();
       notifyListener();
     }
   }
@@ -102,6 +128,8 @@ public final class CallVideo {
   static void onRemoteVideoStateChanged (@NonNull TgCallsController source, @VideoState int state) {
     UI.post(() -> {
       if (controller == source) {
+        android.util.Log.i(TAG, "Remote video state: " + state);
+        isRemoteStateKnown = true;
         isRemoteActive = state == VideoState.ACTIVE;
         notifyListener();
       }
