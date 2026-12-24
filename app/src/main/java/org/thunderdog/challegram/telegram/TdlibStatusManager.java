@@ -14,6 +14,8 @@
  */
 package org.thunderdog.challegram.telegram;
 
+import android.text.TextUtils;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
@@ -695,8 +697,12 @@ public class TdlibStatusManager implements CleanupStartupDelegate {
         throw Td.unsupported(user.type);
       }
     }
-    return Lang.getUserStatus(tdlib, user.status, allowDuration);
+    CharSequence status = Lang.getUserStatus(tdlib, user.status, allowDuration);
+    return user.isMutualContact ? TextUtils.concat(MUTUAL_CONTACT_MARK, status) : status;
   }
+
+  /** Precedes the subtitle of a user who is in our contacts and has us in theirs. */
+  public static final String MUTUAL_CONTACT_MARK = "⇄ ";
 
   private CharSequence getBasicGroupChatSubtitle (long basicGroupId) {
     TdApi.BasicGroup group = tdlib.cache().basicGroup(basicGroupId);

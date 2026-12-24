@@ -27,6 +27,7 @@ import org.thunderdog.challegram.core.Lang;
 import org.thunderdog.challegram.loader.ImageFile;
 import org.thunderdog.challegram.telegram.Tdlib;
 import org.thunderdog.challegram.telegram.TdlibAccentColor;
+import org.thunderdog.challegram.telegram.TdlibStatusManager;
 import org.thunderdog.challegram.tool.Paints;
 import org.thunderdog.challegram.tool.Strings;
 import org.thunderdog.challegram.util.UserProvider;
@@ -330,6 +331,9 @@ public class TGUser implements UserProvider {
       }
     } else {
       flags &= ~FLAG_ONLINE;
+    }
+    if ((flags & FLAG_LOCAL) == 0 && userId != 0 && user != null && user.isMutualContact && !tdlib.isSelfUserId(userId)) {
+      statusText = TdlibStatusManager.MUTUAL_CONTACT_MARK + statusText;
     }
     if (!StringUtils.equalsOrBothEmpty(this.statusText, statusText)) {
       this.statusText = statusText;
