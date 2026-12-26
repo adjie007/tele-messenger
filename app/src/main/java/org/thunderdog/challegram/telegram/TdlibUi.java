@@ -4063,7 +4063,7 @@ public class TdlibUi extends Handler {
                     c.setArguments(new SettingsPasskeysController.Args(addPasskey, null, null));
                     result = c;
                   } else if (!Passkeys.isSupported()) {
-                    String text = Lang.getString(R.string.PasskeysUnsupported);
+                    String text = Lang.getString(R.string.PasskeysUnavailableBuild);
                     showLinkTooltip(tdlib, R.drawable.baseline_warning_24, text, openParameters);
                   } else {
                     unsupported.run();

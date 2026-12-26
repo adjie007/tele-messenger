@@ -6105,6 +6105,7 @@
   <string name="xPasskeys_one">%1$s passkey</string>
   <string name="xPasskeys_other">%1$s passkeys</string>
   <string name="PasskeysUnsupported">Passkeys require Android 9 or newer.</string>
+  <string name="PasskeysUnavailableBuild">Tele Messenger can\'t use passkeys.</string>
   <string name="PasskeysIntro">**Protect your account**\n\nLog in with your face, fingerprint or screen lock instead of a code. Your passkey is stored safely in the password manager you choose.</string>
   <string name="PasskeysInfo">Your passkeys are stored securely in your password manager.</string>
   <string name="PasskeysPasscodeInfo">Passcode Lock protects Tele Messenger only on this device: a passkey logs you in on other devices without it.</string>

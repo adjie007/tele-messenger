@@ -45,7 +45,9 @@ import org.drinkless.tdlib.TdApi
 import org.json.JSONObject
 import tgx.app.PasskeyCallback
 
-fun isSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+// Off in Tele Messenger: telegram.org/.well-known/assetlinks.json doesn't list this app,
+// so Android refuses every passkey request
+fun isSupported(): Boolean = false
 
 fun createPasskey(
   activity: Activity,
