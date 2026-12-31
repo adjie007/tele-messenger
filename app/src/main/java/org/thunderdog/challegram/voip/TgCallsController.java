@@ -51,9 +51,9 @@ public class TgCallsController extends VoIPInstance {
     }
   }
 
-  synchronized void setVideoEnabled (boolean isEnabled) {
+  synchronized void setVideoSource (boolean isEnabled, boolean isScreen) {
     if (nativePtr != 0) {
-      updateVideoEnabled(nativePtr, isEnabled);
+      updateVideoSource(nativePtr, isEnabled, isScreen);
     }
   }
 
@@ -83,7 +83,7 @@ public class TgCallsController extends VoIPInstance {
   private native void updateEchoCancellationStrength (long ptr, int strength);
   private native void updateAudioOutputGainControlEnabled (long ptr, boolean isEnabled);
   private native void updateVideoSink (long ptr, Object sink);
-  private native void updateVideoEnabled (long ptr, boolean isEnabled);
+  private native void updateVideoSource (long ptr, boolean isEnabled, boolean isScreen);
   private native void destroyInstance (long ptr);
 
   @Override

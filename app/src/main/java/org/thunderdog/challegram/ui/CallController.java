@@ -14,7 +14,10 @@
  */
 package org.thunderdog.challegram.ui;
 
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.media.projection.MediaProjectionManager;
 import android.content.pm.ActivityInfo;
 import android.graphics.Canvas;
 import android.graphics.RectF;
@@ -32,6 +35,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.OvershootInterpolator;
+import android.widget.Toast;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 
@@ -58,6 +62,7 @@ import org.thunderdog.challegram.theme.Theme;
 import org.thunderdog.challegram.tool.DrawAlgorithms;
 import org.thunderdog.challegram.tool.Drawables;
 import org.thunderdog.challegram.tool.Fonts;
+import org.thunderdog.challegram.tool.Intents;
 import org.thunderdog.challegram.tool.Paints;
 import org.thunderdog.challegram.tool.Screen;
 import org.thunderdog.challegram.tool.UI;
@@ -281,6 +286,7 @@ public class CallController extends ViewController<CallController.Arguments> imp
   private FrameLayoutFix buttonWrap;
   private ButtonView muteButtonView, speakerButtonView;
   private ButtonView cameraButtonView, switchCameraButtonView;
+  private ButtonView screenButtonView;
   private @Nullable View videoView;
 
   private float lastHeaderFactor;
@@ -346,7 +352,9 @@ public class CallController extends ViewController<CallController.Arguments> imp
 
   // Only a call with video is worth a window over other apps
   public boolean canEnterPictureInPicture () {
+    // A small window would be part of the shared screen
     return videoView != null && !isClosed && !TD.isFinished(call) &&
+      !isRequestingScreen && !CallVideo.isScreenSharing() &&
       (CallVideo.isCameraOn() || CallVideo.isRemoteActive());
   }
 
@@ -354,27 +362,85 @@ public class CallController extends ViewController<CallController.Arguments> imp
     if (videoView == null || brandWrap == null) {
       return;
     }
-    int visibility = inPictureInPicture ? View.INVISIBLE : View.VISIBLE;
+    isInPictureInPictureMode = inPictureInPicture;
+    updateOverlayVisibility();
+    CallVideo.setCompact(inPictureInPicture);
+  }
+
+  private boolean isInPictureInPictureMode, isOverlayHidden, isRequestingScreen;
+
+  private void updateOverlayVisibility () {
+    int visibility = isInPictureInPictureMode || isOverlayHidden ? View.INVISIBLE : View.VISIBLE;
     View[] views = {nameView, stateView, brandWrap, emojiViewSmall, emojiViewBig, emojiViewHint, buttonWrap, callControlsLayout, debugView};
     for (View view : views) {
       if (view != null) {
         view.setVisibility(visibility);
       }
     }
-    CallVideo.setCompact(inPictureInPicture);
+  }
+
+  private boolean hasVideoOnScreen () {
+    return CallVideo.isRemoteActive() || CallVideo.isCameraOn();
+  }
+
+  // Tap on the video hides everything over it, and the next one brings it back
+  private void onVideoClick () {
+    if (emojiExpandFactor == 1f && isEmojiExpanded) {
+      setEmojiExpanded(false);
+    } else if (isOverlayHidden || (hasVideoOnScreen() && !TD.isFinished(call))) {
+      isOverlayHidden = !isOverlayHidden;
+      updateOverlayVisibility();
+    }
   }
 
   private void updateVideoButtons () {
     if (cameraButtonView == null) {
       return;
     }
-    boolean isWanted = CallVideo.isCameraWanted();
-    cameraButtonView.setIsActive(isWanted, isFocused());
+    boolean isSharing = CallVideo.isScreenSharing();
+    cameraButtonView.setIsActive(CallVideo.isCameraWanted() && !isSharing, isFocused());
     switchCameraButtonView.setVisibility(CallVideo.isCameraOn() && !TD.isFinished(call) ? View.VISIBLE : View.INVISIBLE);
+    screenButtonView.setIsActive(isSharing, isFocused());
+    screenButtonView.setVisibility(call.state.getConstructor() == TdApi.CallStateReady.CONSTRUCTOR ? View.VISIBLE : View.INVISIBLE);
+    if (isOverlayHidden && (!hasVideoOnScreen() || TD.isFinished(call))) {
+      isOverlayHidden = false;
+      updateOverlayVisibility();
+    }
+  }
+
+  private void toggleScreenShare () {
+    if (CallVideo.isScreenSharing()) {
+      CallVideo.stopScreenShare();
+      return;
+    }
+    MediaProjectionManager manager = (MediaProjectionManager) context().getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+    if (manager == null) {
+      return;
+    }
+    context().putActivityResultHandler(Intents.ACTIVITY_RESULT_CALL_SCREEN, (requestCode, resultCode, data) -> {
+      isRequestingScreen = false;
+      if (resultCode == Activity.RESULT_OK && data != null && !isDestroyed() && !TD.isFinished(call)) {
+        if (!CallVideo.startScreenShare(data)) {
+          UI.showToast(R.string.CallScreenShareFailed, Toast.LENGTH_SHORT);
+        }
+      }
+    });
+    isRequestingScreen = true;
+    try {
+      context().startActivityForResult(manager.createScreenCaptureIntent(), Intents.ACTIVITY_RESULT_CALL_SCREEN);
+    } catch (ActivityNotFoundException e) {
+      isRequestingScreen = false;
+      UI.showToast(R.string.CallScreenShareFailed, Toast.LENGTH_SHORT);
+    }
   }
 
   private void toggleCamera () {
-    if (CallVideo.isCameraWanted()) {
+    if (CallVideo.isScreenSharing()) {
+      // The camera takes the place of the screen
+      CallVideo.stopScreenShare();
+      CallVideo.setCameraWanted(true);
+      requestCameraForCall();
+    } else if (CallVideo.isCameraWanted()) {
       CallVideo.setCameraWanted(false);
     } else {
       CallVideo.setCameraWanted(true);
@@ -480,6 +546,7 @@ public class CallController extends ViewController<CallController.Arguments> imp
     if (videoView != null) {
       CallVideo.prepare(call);
       videoView.setTag((Runnable) this::updateVideoButtons);
+      videoView.setOnClickListener(v -> onVideoClick());
       videoView.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
       contentView.addView(videoView);
     }
@@ -730,6 +797,17 @@ public class CallController extends ViewController<CallController.Arguments> imp
       switchCameraButtonView.setIcon(R.drawable.baseline_camera_front_24);
       switchCameraButtonView.setLayoutParams(FrameLayoutFix.newParams(Screen.dp(72f), Screen.dp(72f), Gravity.RIGHT | Gravity.TOP));
       buttonWrap.addView(switchCameraButtonView);
+
+      screenButtonView = new ButtonView(context);
+      screenButtonView.setId(R.id.btn_callScreen);
+      screenButtonView.setOnClickListener(this);
+      screenButtonView.setIcon(R.drawable.baseline_screen_share_24);
+      // Next to the camera: the middle of this row is under the button that ends the call
+      FrameLayoutFix.LayoutParams screenParams = FrameLayoutFix.newParams(Screen.dp(56f), Screen.dp(72f), Gravity.LEFT | Gravity.TOP);
+      screenParams.leftMargin = Screen.dp(64f);
+      screenButtonView.setLayoutParams(screenParams);
+      screenButtonView.setVisibility(View.INVISIBLE);
+      buttonWrap.addView(screenButtonView);
     }
     Views.setPaddingBottom(buttonWrap, extraBottomInset);
     Drawable drawable = ScrimUtil.makeCubicGradientScrimDrawable(0xff000000, 2, Gravity.BOTTOM, false);
@@ -945,6 +1023,10 @@ public class CallController extends ViewController<CallController.Arguments> imp
       if (!TD.isFinished(call)) {
         toggleCamera();
       }
+    } else if (viewId == R.id.btn_callScreen) {
+      if (!TD.isFinished(call)) {
+        toggleScreenShare();
+      }
     } else if (viewId == R.id.btn_callSwitchCamera) {
       Flavor.switchCallCamera();
     } else if (viewId == R.id.btn_openChat) {
@@ -1123,6 +1205,7 @@ public class CallController extends ViewController<CallController.Arguments> imp
       if (isEnded) {
         switchCameraButtonView.setVisibility(View.INVISIBLE);
       }
+      updateVideoButtons();
     }
     updateEmoji();
     updateFlashing();
@@ -1300,6 +1383,7 @@ public class CallController extends ViewController<CallController.Arguments> imp
   @Override
   public void onFocus () {
     super.onFocus();
+    isRequestingScreen = false;
     if (!oneShot) {
       destroyStackItemByIdExcludingLast(R.id.controller_call);
       ViewController<?> c = previousStackItem();

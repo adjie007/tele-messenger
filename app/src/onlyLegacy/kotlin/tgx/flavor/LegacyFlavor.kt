@@ -58,6 +58,7 @@ fun getRemoteVideoSink(): Any? = null
 fun releaseCallCamera() { }
 fun switchCallCamera() { }
 fun hasCameraPermission(): Boolean = false
+fun setCallScreenData(data: Intent?) { }
 fun createCallVideoView(context: Context): android.view.View? = null
 fun getGroupVideoSink(endpointId: String): Any? = null
 fun clearGroupVideoSinks() { }

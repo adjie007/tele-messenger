@@ -1859,6 +1859,7 @@
   <string name="VoipBusy">Line Busy</string>
   <string name="VoipDisconnect">Disconnected</string>
   <string name="VoipBranding">Tele Messenger Call</string>
+  <string name="CallScreenShareFailed">Unable to share the screen</string>
   <string name="CallBrandingIncoming">Incoming Tele Messenger Call</string>
   <string name="OnMobileNetwork">On Mobile Network</string>
   <string name="OnRoaming">While Roaming</string>

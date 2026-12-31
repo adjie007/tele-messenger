@@ -8,10 +8,14 @@
  */
 package org.thunderdog.challegram.voip;
 
+import android.content.Intent;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import org.drinkless.tdlib.TdApi;
+import org.thunderdog.challegram.U;
+import org.thunderdog.challegram.service.TGCallService;
 import org.thunderdog.challegram.tool.UI;
 import org.thunderdog.challegram.voip.annotation.VideoState;
 
@@ -19,7 +23,8 @@ import tgx.flavor.Flavor;
 
 /**
  * State of the video of the only private call. The camera works only while the user wants it
- * and the screen of the call is visible. Must be used on the main thread.
+ * and the screen of the call is visible. A shared screen takes the place of the camera, and
+ * goes on while other apps are in front. Must be used on the main thread.
  */
 public final class CallVideo {
   public interface Listener {
@@ -27,7 +32,11 @@ public final class CallVideo {
   }
 
   private static int callId;
-  private static boolean isCameraWanted, isViewVisible, isCameraOn, isRemoteActive;
+  private static boolean isCameraWanted, isViewVisible, isRemoteActive;
+  private static final int SOURCE_NONE = 0, SOURCE_CAMERA = 1, SOURCE_SCREEN = 2;
+  private static int source = SOURCE_NONE;
+  // The permission of the user to capture the screen, while it is shared
+  private static @Nullable Intent screenData;
   private static boolean isCompact;
   // Whether the other party has reported the state of its video, and whether its video arrives
   private static boolean isRemoteStateKnown, hasRemoteFrames;
@@ -43,7 +52,7 @@ public final class CallVideo {
     if (callId != call.id) {
       callId = call.id;
       isCameraWanted = call.isVideo;
-      isCameraOn = false;
+      source = SOURCE_NONE;
       resetRemoteVideo();
     }
   }
@@ -62,7 +71,42 @@ public final class CallVideo {
   }
 
   public static boolean isCameraOn () {
-    return isCameraOn;
+    return source == SOURCE_CAMERA;
+  }
+
+  public static boolean isScreenSharing () {
+    return screenData != null;
+  }
+
+  public static boolean startScreenShare (@NonNull Intent data) {
+    TGCallService service = TGCallService.currentInstance();
+    // Android 14+ wants the service of this type before the screen is captured
+    if (controller == null || service == null || !service.setScreenSharing(true)) {
+      return false;
+    }
+    screenData = data;
+    Flavor.setCallScreenData(data);
+    update();
+    return true;
+  }
+
+  public static void stopScreenShare () {
+    if (screenData == null) {
+      return;
+    }
+    screenData = null;
+    Flavor.setCallScreenData(null);
+    update();
+    TGCallService service = TGCallService.currentInstance();
+    if (service != null) {
+      service.setScreenSharing(false);
+    }
+  }
+
+  private static void resetScreenShare () {
+    screenData = null;
+    U.isCallScreenShared = false;
+    Flavor.setCallScreenData(null);
   }
 
   public static boolean isRemoteActive () {
@@ -105,7 +149,8 @@ public final class CallVideo {
   static void attach (@NonNull TgCallsController newController, @NonNull TdApi.Call call) {
     prepare(call);
     controller = newController;
-    isCameraOn = false;
+    source = SOURCE_NONE;
+    resetScreenShare();
     resetRemoteVideo();
     android.util.Log.i(TAG, "Call started, library version " + newController.getLibraryVersion());
     Object sink = Flavor.getRemoteVideoSink();
@@ -118,8 +163,9 @@ public final class CallVideo {
   static void detach (@NonNull TgCallsController oldController) {
     if (controller == oldController) {
       Flavor.releaseCallCamera();
+      resetScreenShare();
       controller = null;
-      isCameraOn = false;
+      source = SOURCE_NONE;
       resetRemoteVideo();
       notifyListener();
     }
@@ -137,10 +183,15 @@ public final class CallVideo {
   }
 
   private static void update () {
-    boolean needCamera = isCameraWanted && isViewVisible && Flavor.hasCameraPermission();
-    if (controller != null && isCameraOn != needCamera) {
-      isCameraOn = needCamera;
-      controller.setVideoEnabled(needCamera);
+    int newSource = screenData != null ? SOURCE_SCREEN :
+      isCameraWanted && isViewVisible && Flavor.hasCameraPermission() ? SOURCE_CAMERA : SOURCE_NONE;
+    if (controller != null && source != newSource) {
+      // The capturer being replaced must stop before its native source is freed
+      if (source == SOURCE_SCREEN || newSource == SOURCE_SCREEN) {
+        Flavor.releaseCallCamera();
+      }
+      source = newSource;
+      controller.setVideoSource(newSource != SOURCE_NONE, newSource == SOURCE_SCREEN);
     }
     notifyListener();
   }

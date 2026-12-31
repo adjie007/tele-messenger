@@ -441,6 +441,7 @@ struct TgCallsContext {
 #ifndef DISABLE_TGCALLS
   // Created on the first use of the camera, and kept until the end of the call
   std::shared_ptr<tgcalls::VideoCaptureInterface> videoCapture;
+  bool isScreenCapture = false;
   // tgcalls keeps only a weak reference
   std::shared_ptr<webrtc::VideoSinkInterface<webrtc::VideoFrame>> incomingVideoSink;
 #endif
@@ -799,27 +800,35 @@ JNI_OBJECT_FUNC(void, voip_TgCallsController, updateVideoSink, jlong ptr, jobjec
 #endif
 }
 
-JNI_OBJECT_FUNC(void, voip_TgCallsController, updateVideoEnabled, jlong ptr, jboolean jEnabled) {
+JNI_OBJECT_FUNC(void, voip_TgCallsController, updateVideoSource, jlong ptr, jboolean jEnabled, jboolean jScreen) {
 #ifndef DISABLE_TGCALLS
   auto context = jni::jlong_to_ptr<TgCallsContext *>(ptr);
   if (context == nullptr || context->tgcalls == nullptr) {
     return;
   }
   if (jEnabled == JNI_TRUE) {
-    if (context->videoCapture == nullptr) {
-      auto platformContext = std::make_shared<tgcalls::AndroidContext>(env, nullptr, nullptr, false);
+    bool isScreen = jScreen == JNI_TRUE;
+    // Camera and screen are separate captures: the new one replaces the other in the call
+    if (context->videoCapture == nullptr || context->isScreenCapture != isScreen) {
+      auto platformContext = std::make_shared<tgcalls::AndroidContext>(env, nullptr, nullptr, isScreen);
       if (env->ExceptionCheck()) {
         return;
       }
       context->videoCapture = tgcalls::VideoCaptureInterface::Create(
-        tgcalls::StaticThreads::getThreads(), "front", false, platformContext
+        tgcalls::StaticThreads::getThreads(), isScreen ? "screen" : "front", isScreen, platformContext
       );
+      context->isScreenCapture = isScreen;
     }
     context->videoCapture->setState(tgcalls::VideoState::Active);
     context->tgcalls->setVideoCapture(context->videoCapture);
   } else if (context->videoCapture != nullptr) {
     context->videoCapture->setState(tgcalls::VideoState::Inactive);
     context->tgcalls->setVideoCapture(nullptr);
+    // The capturer of the screen is released for good: the next share needs a new one
+    if (context->isScreenCapture) {
+      context->videoCapture = nullptr;
+      context->isScreenCapture = false;
+    }
   }
 #endif
 }

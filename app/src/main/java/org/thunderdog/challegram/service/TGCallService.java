@@ -2007,6 +2007,20 @@ public class TGCallService extends Service implements
     receiver.onReceive(context, intent);
   }
 
+  /** Changes the type of the foreground service around sharing of the screen */
+  public boolean setScreenSharing (boolean isSharing) {
+    if (isSharing && ongoingCallNotification == null) {
+      return false;
+    }
+    U.isCallScreenShared = isSharing;
+    // Not from the background after the sharing: Android 14 could refuse the microphone there
+    if (ongoingCallNotification != null && (isSharing || UI.getUiState() == UI.State.RESUMED)) {
+      return startForegroundOrUpdate(TdlibNotificationManager.ID_FOREGROUND_ONGOING_CALL_NOTIFICATION,
+        ongoingCallNotification, true);
+    }
+    return true;
+  }
+
   public static TGCallService currentInstance () {
     return reference != null ? reference.get() : null;
   }

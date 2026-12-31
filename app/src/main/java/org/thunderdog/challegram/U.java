@@ -491,6 +491,9 @@ public class U {
     return b.toString();
   }
 
+  /** Whether the screen is being shared in a call */
+  public static volatile boolean isCallScreenShared;
+
   public static void startForeground (Service service, int notificationId, Notification notification) {
     startForeground(service, notificationId, notification, false);
   }
@@ -516,6 +519,9 @@ public class U {
             knownType |= android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
           }
           knownType |= android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK;
+          if (isCallScreenShared) {
+            knownType |= android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION;
+          }
           int microphone = android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
           try {
             service.startForeground(notificationId, notification, knownType);

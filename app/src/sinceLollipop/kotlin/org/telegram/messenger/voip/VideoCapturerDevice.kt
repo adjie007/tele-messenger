@@ -1,7 +1,13 @@
 package org.telegram.messenger.voip
 
+import android.content.Context
+import android.content.Intent
+import android.hardware.display.DisplayManager
+import android.media.projection.MediaProjection
 import android.os.Handler
 import android.os.Looper
+import android.util.DisplayMetrics
+import android.view.WindowManager
 import androidx.annotation.Keep
 import org.thunderdog.challegram.Log
 import org.webrtc.Camera1Enumerator
@@ -11,20 +17,26 @@ import org.webrtc.CameraVideoCapturer
 import org.webrtc.CapturerObserver
 import org.thunderdog.challegram.unsorted.AppContext
 import org.webrtc.EglBase
+import org.webrtc.ScreenCapturerAndroid
 import org.webrtc.SurfaceTextureHelper
+import org.webrtc.VideoCapturer
 import org.webrtc.VideoFrame
 import org.webrtc.VideoSink
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.math.max
+import kotlin.math.min
 
 /**
- * Camera of the video calls. tgcalls creates it from native code by the name of the class
+ * Camera or shared screen of the video calls. tgcalls creates it from native code by the name of the class
  * (platform/android/AndroidContext.cpp), so the name and the signatures must stay.
  */
 @Keep
-class VideoCapturerDevice(screencast: Boolean) {
+class VideoCapturerDevice(private val screencast: Boolean) {
   private val handler = Handler(Looper.getMainLooper())
-  private var capturer: CameraVideoCapturer? = null
+  private var capturer: VideoCapturer? = null
+  private var displayListener: DisplayManager.DisplayListener? = null
+  private var screenSize = Pair(0, 0)
   private var textureHelper: SurfaceTextureHelper? = null
   private var isCapturing = false
   private var isReleased = false
@@ -53,6 +65,10 @@ class VideoCapturerDevice(screencast: Boolean) {
 
   private fun create(observer: CapturerObserver) {
     if (isReleased || capturer != null) return
+    if (screencast) {
+      createScreen(observer)
+      return
+    }
     val context = AppContext.get()
     try {
       val enumerator: CameraEnumerator =
@@ -78,11 +94,69 @@ class VideoCapturerDevice(screencast: Boolean) {
     }
   }
 
+  private fun createScreen(observer: CapturerObserver) {
+    val data = screenData ?: return
+    val context = AppContext.get()
+    try {
+      val helper = SurfaceTextureHelper.create("CallScreen", eglBase.eglBaseContext)
+      // Android may end the capture by itself, e.g. from its status bar
+      val newCapturer = ScreenCapturerAndroid(data, object : MediaProjection.Callback() {
+        override fun onStop() {
+          handler.post { stopSharing() }
+        }
+      })
+      newCapturer.initialize(helper, context, observer)
+      textureHelper = helper
+      capturer = newCapturer
+    } catch (t: Throwable) {
+      Log.e(Log.TAG_VOIP, "Unable to create the capturer of the screen", t)
+      stopSharing()
+    }
+  }
+
+  private fun stopSharing() {
+    if (!isReleased) {
+      onScreenStopped?.invoke()
+    }
+  }
+
+  // Not larger than 1280, keeping the shape of the screen
+  private fun captureSize(): Pair<Int, Int> {
+    val metrics = DisplayMetrics()
+    @Suppress("DEPRECATION")
+    (AppContext.get().getSystemService(Context.WINDOW_SERVICE) as WindowManager)
+      .defaultDisplay.getRealMetrics(metrics)
+    val scale = min(1f, 1280f / max(metrics.widthPixels, metrics.heightPixels))
+    fun align(value: Int) = max(16, (value * scale).toInt() / 16 * 16)
+    return Pair(align(metrics.widthPixels), align(metrics.heightPixels))
+  }
+
+  private fun followRotation() {
+    val manager = AppContext.get().getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+    val listener = object : DisplayManager.DisplayListener {
+      override fun onDisplayAdded(displayId: Int) { }
+      override fun onDisplayRemoved(displayId: Int) { }
+      override fun onDisplayChanged(displayId: Int) {
+        val size = captureSize()
+        if (!isReleased && isCapturing && size != screenSize) {
+          screenSize = size
+          capturer?.changeCaptureFormat(size.first, size.second, 30)
+        }
+      }
+    }
+    manager.registerDisplayListener(listener, handler)
+    displayListener = listener
+  }
+
   private fun setCapturing(needCapturing: Boolean) {
     val capturer = capturer ?: return
     if (isReleased || isCapturing == needCapturing) return
     try {
-      if (needCapturing) {
+      if (needCapturing && screencast) {
+        screenSize = captureSize()
+        capturer.startCapture(screenSize.first, screenSize.second, 30)
+        followRotation()
+      } else if (needCapturing) {
         capturer.startCapture(1280, 720, 30)
       } else {
         capturer.stopCapture()
@@ -90,12 +164,15 @@ class VideoCapturerDevice(screencast: Boolean) {
       isCapturing = needCapturing
     } catch (t: Throwable) {
       Log.e(Log.TAG_VOIP, "Unable to change the state of the camera", t)
+      if (screencast && needCapturing) {
+        stopSharing()
+      }
     }
   }
 
   private fun switchCamera() {
     if (!isCapturing) return
-    capturer?.switchCamera(object : CameraVideoCapturer.CameraSwitchHandler {
+    (capturer as? CameraVideoCapturer)?.switchCamera(object : CameraVideoCapturer.CameraSwitchHandler {
       override fun onCameraSwitchDone(isFront: Boolean) {
         handler.post {
           isFrontCamera = isFront
@@ -114,6 +191,10 @@ class VideoCapturerDevice(screencast: Boolean) {
     if (isReleased) return
     setCapturing(false)
     isReleased = true
+    displayListener?.let {
+      (AppContext.get().getSystemService(Context.DISPLAY_SERVICE) as DisplayManager).unregisterDisplayListener(it)
+    }
+    displayListener = null
     textureHelper?.let { helper ->
       // Waits for a frame that may be in delivery
       val latch = CountDownLatch(1)
@@ -143,6 +224,9 @@ class VideoCapturerDevice(screencast: Boolean) {
     var onCameraSwitched: ((Boolean) -> Unit)? = null
 
     private var current: VideoCapturerDevice? = null
+
+    var screenData: Intent? = null
+    var onScreenStopped: (() -> Unit)? = null
 
     val isFront: Boolean
       get() = current?.isFrontCamera ?: true
