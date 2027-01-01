@@ -50,6 +50,7 @@ import com.google.firebase.FirebaseOptions;
 import org.drinkless.tdlib.Client;
 import org.drinkless.tdlib.TdApi;
 import org.drinkmore.Tracer;
+import org.thunderdog.challegram.service.GroupCallInvitations;
 import org.thunderdog.challegram.BuildConfig;
 import org.thunderdog.challegram.Log;
 import org.thunderdog.challegram.R;
@@ -8117,6 +8118,7 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
     listeners.updateNewMessage(update);
 
     notificationManager.onUpdateNewMessage(update);
+    GroupCallInvitations.onNewMessage(this, update.message);
 
     context.global().notifyUpdateNewMessage(this, update);
 
@@ -8183,6 +8185,7 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
   private void updateMessageContent (TdApi.UpdateMessageContent update) {
     listeners.updateMessageContent(update);
     context.global().notifyUpdateMessageContent(this, update);
+    GroupCallInvitations.onContentChanged(accountId, update.chatId, update.messageId, update.newContent);
 
     switch (update.newContent.getConstructor()) {
       case TdApi.MessageLiveLocation.CONSTRUCTOR: {
@@ -8286,6 +8289,9 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
 
   @TdlibThread
   private void updateMessagesDeleted (TdApi.UpdateDeleteMessages update) {
+    if (update.isPermanent && !update.fromCache) {
+      GroupCallInvitations.onDeleted(accountId, update.chatId, update.messageIds);
+    }
     if (update.fromCache) {
       return;
     }

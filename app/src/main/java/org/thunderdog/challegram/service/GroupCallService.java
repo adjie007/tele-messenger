@@ -349,11 +349,13 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
       TdApi.Function<TdApi.GroupCallInfo> function = inputGroupCall != null ?
         new TdApi.JoinGroupCall(inputGroupCall, parameters) :
         new TdApi.CreateGroupCall(parameters);
-      tdlib.send(function, (info, error) -> UI.post(() -> {
+      Tdlib joinTdlib = tdlib;
+      // The process may have just been started by answering
+      joinTdlib.awaitInitialization(() -> joinTdlib.send(function, (info, error) -> UI.post(() -> {
         if (controller != joining) {
           // Left while joining
           if (info != null) {
-            tdlib.client().send(new TdApi.LeaveGroupCall(info.groupCallId), tdlib.silentHandler());
+            joinTdlib.client().send(new TdApi.LeaveGroupCall(info.groupCallId), joinTdlib.silentHandler());
           }
           return;
         }
@@ -375,7 +377,7 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
         }
         pendingEmojis.clear();
         onJoined(joining, info.joinPayload);
-      }));
+      })));
       return;
     }
     tdlib.send(new TdApi.JoinVideoChat(groupCallId, null, parameters, ""), (response, error) -> UI.post(() -> {

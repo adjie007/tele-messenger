@@ -279,6 +279,16 @@
       android:launchMode="singleTop"
       android:theme="@android:style/Theme.Black.NoTitleBar"
       android:exported="false" />
+    <activity
+      android:name=".GroupCallInviteActivity"
+      android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
+      android:excludeFromRecents="true"
+      android:launchMode="singleInstance"
+      android:theme="@android:style/Theme.Black.NoTitleBar"
+      android:exported="false" />
+    <receiver
+      android:name=".receiver.GroupCallDeclineReceiver"
+      android:exported="false" />
     <service
       android:name=".service.TGCallService"
       android:exported="false"

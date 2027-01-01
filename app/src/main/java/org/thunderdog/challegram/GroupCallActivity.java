@@ -3,6 +3,7 @@ package org.thunderdog.challegram;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.KeyguardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -13,6 +14,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -36,6 +38,8 @@ public class GroupCallActivity extends Activity {
   public static final String EXTRA_INVITE_LINK = "invite_link";
   public static final String EXTRA_MESSAGE_CHAT_ID = "message_chat_id";
   public static final String EXTRA_MESSAGE_ID = "message_id";
+  /** Answered on a locked phone, so the call is shown without unlocking it */
+  public static final String EXTRA_OVER_LOCK_SCREEN = "over_lock_screen";
 
   private static final int REQUEST_MICROPHONE = 1;
   private static final int REQUEST_CAMERA = 2;
@@ -48,6 +52,7 @@ public class GroupCallActivity extends Activity {
   @Override
   protected void onCreate (Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
+    updateLockScreenFlag();
     LinearLayout layout = new LinearLayout(this);
     layout.setOrientation(LinearLayout.VERTICAL);
     layout.setBackgroundColor(0xff17212b);
@@ -120,8 +125,33 @@ public class GroupCallActivity extends Activity {
     layout.addView(leaveButton, new LinearLayout.LayoutParams(width, height));
     setContentView(layout);
 
-    if ((getIntent().hasExtra(EXTRA_GROUP_CALL_ID) || getIntent().hasExtra(EXTRA_INVITE_LINK) ||
-      getIntent().hasExtra(EXTRA_MESSAGE_ID)) && savedInstanceState == null) {
+    if (savedInstanceState == null) {
+      joinFromIntent();
+    }
+  }
+
+  @Override
+  protected void onNewIntent (Intent intent) {
+    super.onNewIntent(intent);
+    // Another call is joined while the screen of one is on top
+    if (intent.hasExtra(EXTRA_GROUP_CALL_ID) || intent.hasExtra(EXTRA_INVITE_LINK) || intent.hasExtra(EXTRA_MESSAGE_ID)) {
+      setIntent(intent);
+      updateLockScreenFlag();
+      joinFromIntent();
+    }
+  }
+
+  private void updateLockScreenFlag () {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+      setShowWhenLocked(getIntent().getBooleanExtra(EXTRA_OVER_LOCK_SCREEN, false));
+    } else if (getIntent().getBooleanExtra(EXTRA_OVER_LOCK_SCREEN, false)) {
+      getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
+    }
+  }
+
+  private void joinFromIntent () {
+    if (getIntent().hasExtra(EXTRA_GROUP_CALL_ID) || getIntent().hasExtra(EXTRA_INVITE_LINK) ||
+      getIntent().hasExtra(EXTRA_MESSAGE_ID)) {
       isJoining = true;
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
         checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -255,6 +285,8 @@ public class GroupCallActivity extends Activity {
     // No-op unless it changes; the service may have started after the screen
     service.setViewVisible(true);
     inviteButton.setEnabled(service.isConnected());
+    KeyguardManager keyguard = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+    inviteButton.setVisibility(keyguard != null && keyguard.isKeyguardLocked() ? View.GONE : View.VISIBLE);
     cameraButton.setEnabled(service.canToggleCamera());
     cameraButton.setText(Lang.getString(service.isCameraWanted() ? R.string.VoiceChatCameraOff : R.string.VoiceChatCameraOn));
     String[] keys = service.videoKeys();
