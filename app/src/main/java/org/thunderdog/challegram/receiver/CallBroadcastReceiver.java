@@ -32,17 +32,12 @@ public class CallBroadcastReceiver extends BroadcastReceiver {
     TGCallService service = TGCallService.currentInstance();
     if (service != null) {
       service.processBroadcast(context, intent);
-    } else if (Intents.ACTION_DECLINE_CALL.equals(intent.getAction()) ||
-      Intents.ACTION_ANSWER_CALL.equals(intent.getAction())) {
+    } else if (Intents.ACTION_DECLINE_CALL.equals(intent.getAction())) {
       int accountId = intent.getIntExtra(Intents.KEY_ACCOUNT_ID, TdlibAccount.NO_ID);
       int callId = intent.getIntExtra(Intents.KEY_CALL_ID, 0);
       if (accountId != TdlibAccount.NO_ID && callId != 0) {
         TdlibManager manager = TdlibManager.instanceForAccountId(accountId);
-        if (Intents.ACTION_ANSWER_CALL.equals(intent.getAction())) {
-          manager.calls().answerCallWithoutService(context, manager.tdlib(accountId), callId);
-        } else {
-          manager.calls().declineCallWithoutService(manager.tdlib(accountId), callId);
-        }
+        manager.calls().declineCallWithoutService(manager.tdlib(accountId), callId);
       }
     }
   }

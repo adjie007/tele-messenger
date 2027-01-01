@@ -2315,6 +2315,8 @@ public class MessagesController extends ViewController<MessagesController.Argume
       });
     } else if (id == R.id.btn_reportChat) {
       reportChat(null, null);
+    } else if (id == R.id.btn_startVoiceChat) {
+      startVideoChat();
     } else if (id == R.id.btn_joinVoiceChat) {
       joinVoiceChat();
     } else if (id == R.id.btn_search) {
@@ -3703,6 +3705,36 @@ public class MessagesController extends ViewController<MessagesController.Argume
     return null;
   }
 
+  private boolean canStartVideoChat (TdApi.ChatMemberStatus status) {
+    if (!BuildConfig.CALLS_AVAILABLE || status == null || tdlib.isChannel(chat.id) ||
+      !(ChatId.isBasicGroup(chat.id) || tdlib.isSupergroupChat(chat)) ||
+      (chat.videoChat != null && chat.videoChat.groupCallId != 0)) {
+      return false;
+    }
+    switch (status.getConstructor()) {
+      case TdApi.ChatMemberStatusCreator.CONSTRUCTOR:
+        return ((TdApi.ChatMemberStatusCreator) status).isMember;
+      case TdApi.ChatMemberStatusAdministrator.CONSTRUCTOR:
+        return ((TdApi.ChatMemberStatusAdministrator) status).rights.canManageVideoChats;
+      default:
+        return false;
+    }
+  }
+
+  private void startVideoChat () {
+    if (chat == null || tdlib.context().calls().promptActiveCall()) {
+      return;
+    }
+    final long chatId = chat.id;
+    tdlib.send(new TdApi.CreateVideoChat(chatId, "", 0, false), (groupCallId, error) -> runOnUiThreadOptional(() -> {
+      if (error != null) {
+        UI.showError(error);
+      } else {
+        openVideoChat(chatId, groupCallId.id);
+      }
+    }));
+  }
+
   private void joinVoiceChat () {
     if (chat == null || chat.videoChat == null || chat.videoChat.groupCallId == 0) {
       return;
@@ -3710,10 +3742,14 @@ public class MessagesController extends ViewController<MessagesController.Argume
     if (tdlib.context().calls().promptActiveCall()) {
       return;
     }
+    openVideoChat(chat.id, chat.videoChat.groupCallId);
+  }
+
+  private void openVideoChat (long chatId, int groupCallId) {
     android.content.Intent intent = new android.content.Intent(context(), org.thunderdog.challegram.GroupCallActivity.class);
     intent.putExtra(org.thunderdog.challegram.GroupCallActivity.EXTRA_ACCOUNT_ID, tdlib.id());
-    intent.putExtra(org.thunderdog.challegram.GroupCallActivity.EXTRA_GROUP_CALL_ID, chat.videoChat.groupCallId);
-    intent.putExtra(org.thunderdog.challegram.GroupCallActivity.EXTRA_CHAT_ID, chat.id);
+    intent.putExtra(org.thunderdog.challegram.GroupCallActivity.EXTRA_GROUP_CALL_ID, groupCallId);
+    intent.putExtra(org.thunderdog.challegram.GroupCallActivity.EXTRA_CHAT_ID, chatId);
     context().startActivity(intent);
   }
 
@@ -4580,6 +4616,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
     if (BuildConfig.CALLS_AVAILABLE && chat.videoChat != null && chat.videoChat.groupCallId != 0) {
       ids.append(R.id.btn_joinVoiceChat);
       strings.append(R.string.VoiceChatJoin);
+    } else if (canStartVideoChat(status)) {
+      ids.append(R.id.btn_startVoiceChat);
+      strings.append(R.string.VoiceChatStart);
     }
 
     if (!manager.isTotallyEmpty() && (Config.USE_SECRET_SEARCH || !isSecretChat()) && !messagesHidden) {

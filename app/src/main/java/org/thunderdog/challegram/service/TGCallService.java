@@ -14,7 +14,6 @@
  */
 package org.thunderdog.challegram.service;
 
-import android.Manifest;
 import android.app.KeyguardManager;
 import android.app.Notification;
 import android.app.NotificationManager;
@@ -28,7 +27,6 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
@@ -54,7 +52,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.core.app.NotificationManagerCompat;
-import androidx.core.content.ContextCompat;
 
 import org.drinkless.tdlib.TdApi;
 import org.thunderdog.challegram.BaseActivity;
@@ -1202,24 +1199,16 @@ public class TGCallService extends Service implements
     PendingIntent declineAction = TdlibNotificationUtils.newBroadcastIntent(
       Intents.REQUEST_CODE_CALL_DECLINE, endIntent,
       PendingIntent.FLAG_ONE_SHOT | Intents.mutabilityFlags(false));
-    boolean hasMicrophone = ContextCompat.checkSelfPermission(this,
-      Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
     AtomicReference<SecurityException> refusal = new AtomicReference<>();
     PendingIntent answerAction;
     if (isLocked) {
       answerAction = newCallScreenIntent(refusal::set);
-    } else if (!hasMicrophone) {
-      // Only an activity asks for the microphone. Not one-shot: the notification isn't posted
-      // again while it rings
+    } else {
+      // By an activity, so that the call is on screen once answered. Not one-shot: the
+      // notification isn't posted again while it rings
       int flags = PendingIntent.FLAG_UPDATE_CURRENT | Intents.mutabilityFlags(false);
       answerAction = TdlibNotificationUtils.newActivityIntent(Intents.REQUEST_CODE_CALL_ANSWER,
         Intents.valueOfAnswerCall(tdlib.id(), call.id), flags, refusal::set);
-    } else {
-      Intent answerIntent = new Intent();
-      Intents.secureIntent(answerIntent, false);
-      answerIntent.setAction(Intents.ACTION_ANSWER_CALL);
-      answerAction = TdlibNotificationUtils.newBroadcastIntent(Intents.REQUEST_CODE_CALL_ANSWER,
-        answerIntent, PendingIntent.FLAG_ONE_SHOT | Intents.mutabilityFlags(false), refusal::set);
     }
     boolean isCallStyle = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
       declineAction != null && answerAction != null;

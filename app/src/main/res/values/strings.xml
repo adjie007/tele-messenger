@@ -791,6 +791,7 @@
   <string name="VideoCall">Video Call</string>
   <string name="VoiceChat">Voice Chat</string>
   <string name="VoiceChatJoin">Join Voice Chat</string>
+  <string name="VoiceChatStart">Start Video Chat</string>
   <string name="VoiceChatLeave">Leave</string>
   <string name="VoiceChatMute">Mute Microphone</string>
   <string name="VoiceChatUnmute">Unmute Microphone</string>

@@ -1501,4 +1501,5 @@
   <item type="id" name="btn_callScreen" />
   <item type="id" name="more_btn_videoCall" />
   <item type="id" name="btn_joinVoiceChat" />
+  <item type="id" name="btn_startVoiceChat" />
 </resources>

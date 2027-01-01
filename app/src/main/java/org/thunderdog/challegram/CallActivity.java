@@ -73,6 +73,11 @@ public class CallActivity extends BaseActivity {
     Tdlib tdlib = accountId != TdlibAccount.NO_ID ? TdlibManager.getTdlib(accountId) : null;
     TdApi.Call call = tdlib != null && callId != 0 ? tdlib.cache().getCall(callId) : null;
     if (call == null || TD.isFinished(call)) {
+      if (intent.getBooleanExtra(Intents.KEY_ANSWER_CALL, false)) {
+        // Answered a call that this process doesn't know, e.g. one of a process now gone: its
+        // notification would keep ringing
+        TdlibManager.instance().calls().cancelIncomingCallWithoutService();
+      }
       finish();
       return;
     }

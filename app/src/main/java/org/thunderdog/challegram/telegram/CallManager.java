@@ -32,7 +32,6 @@ import android.widget.Toast;
 import androidx.annotation.IntDef;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
-import androidx.core.content.ContextCompat;
 
 import org.drinkless.tdlib.TdApi;
 import org.thunderdog.challegram.BaseActivity;
@@ -44,7 +43,6 @@ import org.thunderdog.challegram.core.Lang;
 import org.thunderdog.challegram.data.TD;
 import org.thunderdog.challegram.navigation.NavigationController;
 import org.thunderdog.challegram.navigation.ViewController;
-import org.thunderdog.challegram.receiver.CallBroadcastReceiver;
 import org.thunderdog.challegram.service.GroupCallService;
 import org.thunderdog.challegram.service.TGCallService;
 import org.thunderdog.challegram.theme.Theme;
@@ -174,26 +172,13 @@ public class CallManager implements GlobalCallListener, UI.StateListener {
     int callFlags = flags | PendingIntent.FLAG_UPDATE_CURRENT;
     // Not one-shot: the notification isn't posted again while it rings, so its taps work again
     int reusableFlags = PendingIntent.FLAG_UPDATE_CURRENT | Intents.mutabilityFlags(false);
-    // "Answer" by a broadcast needs no PIN of the phone, and its tap lets the service of the call
-    // start from background with the microphone; only an activity asks for the microphone
     boolean isLocked = Passcode.instance().isLockedForIncomingCalls();
     Intent callIntent = Intents.valueOfCall(tdlib.id(), call.id);
-    PendingIntent answerAction;
-    if (isLocked) {
-      answerAction = TdlibNotificationUtils.newActivityIntent(Intents.REQUEST_CODE_CALL_ANSWER,
-        callIntent, reusableFlags, onRefused);
-    } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
-      PackageManager.PERMISSION_GRANTED) {
-      Intent answerIntent = new Intent(context, CallBroadcastReceiver.class);
-      answerIntent.setAction(Intents.ACTION_ANSWER_CALL);
-      answerIntent.putExtra(Intents.KEY_ACCOUNT_ID, tdlib.id());
-      answerIntent.putExtra(Intents.KEY_CALL_ID, call.id);
-      answerAction = TdlibNotificationUtils.newBroadcastIntent(Intents.REQUEST_CODE_CALL_ANSWER,
-        answerIntent, reusableFlags, onRefused);
-    } else {
-      answerAction = TdlibNotificationUtils.newActivityIntent(Intents.REQUEST_CODE_CALL_ANSWER,
-        Intents.valueOfAnswerCall(tdlib.id(), call.id), reusableFlags, onRefused);
-    }
+    // By an activity, so that the call is on screen once answered
+    PendingIntent answerAction = TdlibNotificationUtils.newActivityIntent(
+      Intents.REQUEST_CODE_CALL_ANSWER,
+      isLocked ? callIntent : Intents.valueOfAnswerCall(tdlib.id(), call.id),
+      reusableFlags, onRefused);
     PendingIntent declineAction = TdlibNotificationUtils.newBroadcastIntent(
       Intents.REQUEST_CODE_CALL_DECLINE, declineIntent, callFlags);
     PendingIntent screenAction = TdlibNotificationUtils.newActivityIntent(
@@ -303,27 +288,6 @@ public class CallManager implements GlobalCallListener, UI.StateListener {
       }
     }
     cancelIncomingCallWithoutService();
-  }
-
-  public void answerCallWithoutService (Context context, Tdlib tdlib, int callId) {
-    // A call that this process doesn't know, e.g. one of a process now gone, no longer rings
-    TdApi.Call call = tdlib.cache().getCall(callId);
-    if (call == null || call.isOutgoing ||
-      call.state.getConstructor() != TdApi.CallStatePending.CONSTRUCTOR) {
-      cancelIncomingCallWithoutService();
-    } else if (!Passcode.instance().isLockedForIncomingCalls()) {
-      // The tap on the notification lets the service start in foreground from background
-      Intent intent = new Intent(context, TGCallService.class);
-      intent.putExtra(Intents.KEY_ACCOUNT_ID, tdlib.id());
-      intent.putExtra(Intents.KEY_CALL_ID, callId);
-      try {
-        ContextCompat.startForegroundService(context, intent);
-      } catch (Throwable t) {
-        Log.e(Log.TAG_VOIP, "Unable to start the service of an answered call", t);
-        tdlib.settings().trackCallProblem(t, ChatId.fromUserId(call.userId));
-      }
-      acceptCall(context, tdlib, callId);
-    }
   }
 
   private Tdlib currentCallTdlib;

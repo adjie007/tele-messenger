@@ -768,6 +768,19 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
   private boolean handleIntent (String actionRaw, final Intent intent, boolean fromCreate) {
     final String action = Intents.getCleanAction(actionRaw);
 
+    // Before anything that returns early, e.g. the passcode or a busy navigation: the call must
+    // be answered whatever the app shows
+    if (Intents.ACTION_OPEN_CALL.equals(action) &&
+      intent.getBooleanExtra(Intents.KEY_ANSWER_CALL, false) &&
+      Intents.isCallBackTrusted(intent) && !TdlibManager.instance().inRecoveryMode()) {
+      // Only a resumed activity asks for the microphone, and an intent comes before onResume
+      if (getActivityState() == UI.State.RESUMED) {
+        answerIncomingCall(intent);
+      } else {
+        pendingAnswerIntent = intent;
+      }
+    }
+
     if (StringUtils.isEmpty(action) || isNavigationBusy() ||
       (Intent.ACTION_MAIN.equals(action) && !isNotificationSettingsIntent(intent)) ||
       TdlibManager.instance().inRecoveryMode()) {
@@ -879,15 +892,6 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
 
     if (Intents.ACTION_OPEN_CALL.equals(action)) {
       openCallController(intent.getBooleanExtra(Intents.KEY_OPEN_CHAT, false));
-      if (intent.getBooleanExtra(Intents.KEY_ANSWER_CALL, false) &&
-        Intents.isCallBackTrusted(intent)) {
-        // Only a resumed activity asks for the microphone, and an intent comes before onResume
-        if (getActivityState() == UI.State.RESUMED) {
-          answerIncomingCall(intent);
-        } else {
-          pendingAnswerIntent = intent;
-        }
-      }
       return true;
     }
 
