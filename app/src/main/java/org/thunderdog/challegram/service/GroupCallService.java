@@ -20,6 +20,7 @@ import org.thunderdog.challegram.Log;
 import org.thunderdog.challegram.R;
 import org.thunderdog.challegram.U;
 import org.thunderdog.challegram.core.Lang;
+import org.thunderdog.challegram.data.TD;
 import org.thunderdog.challegram.telegram.GroupCallListener;
 import org.thunderdog.challegram.telegram.Tdlib;
 import org.thunderdog.challegram.telegram.TdlibManager;
@@ -29,6 +30,7 @@ import org.thunderdog.challegram.voip.GroupCallController;
 import org.thunderdog.challegram.voip.VoIP;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -394,6 +396,68 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
         .append('\n');
     }
     return result.toString();
+  }
+
+  /** A member of the group that can be invited to the chat */
+  public static final class Invitee {
+    public final long userId;
+    public final String name;
+
+    Invitee (long userId, String name) {
+      this.userId = userId;
+      this.name = name;
+    }
+  }
+
+  public interface InviteesCallback {
+    void onInvitees (@NonNull List<Invitee> invitees);
+  }
+
+  /** Members of the group that aren't in the chat yet, without bots and deleted accounts */
+  public void loadInvitees (@NonNull InviteesCallback callback) {
+    Tdlib tdlib = this.tdlib;
+    if (tdlib == null) {
+      return;
+    }
+    tdlib.send(new TdApi.SearchChatMembers(chatId, "", 200, null), (members, error) -> UI.post(() -> {
+      if (this.tdlib != tdlib) {
+        return;
+      }
+      if (error != null) {
+        UI.showError(error);
+        return;
+      }
+      List<Invitee> invitees = new ArrayList<>();
+      for (TdApi.ChatMember member : members.members) {
+        if (member.memberId.getConstructor() != TdApi.MessageSenderUser.CONSTRUCTOR) {
+          continue;
+        }
+        long userId = ((TdApi.MessageSenderUser) member.memberId).userId;
+        TdApi.User user = tdlib.cache().user(userId);
+        if (user == null || tdlib.isSelfUserId(userId) || participants.containsKey("u" + userId) ||
+          user.type.getConstructor() != TdApi.UserTypeRegular.CONSTRUCTOR) {
+          continue;
+        }
+        invitees.add(new Invitee(userId, TD.getUserName(user)));
+      }
+      callback.onInvitees(invitees);
+    }));
+  }
+
+  public void invite (@NonNull long[] userIds) {
+    Tdlib tdlib = this.tdlib;
+    if (tdlib == null || !isJoined) {
+      return;
+    }
+    // TDLib takes at most 10 users at once
+    for (int start = 0; start < userIds.length; start += 10) {
+      long[] batch = Arrays.copyOfRange(userIds, start, Math.min(start + 10, userIds.length));
+      tdlib.send(new TdApi.InviteVideoChatParticipants(groupCallId, batch), (ok, error) -> {
+        if (error != null) {
+          UI.post(() -> UI.showError(error));
+        }
+      });
+    }
   }
 
   private List<TdApi.GroupCallParticipant> sortedParticipants () {

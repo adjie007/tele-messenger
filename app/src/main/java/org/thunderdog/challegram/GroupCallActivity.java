@@ -2,6 +2,7 @@ package org.thunderdog.challegram;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -15,10 +16,14 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import org.thunderdog.challegram.core.Lang;
 import org.thunderdog.challegram.service.GroupCallService;
 import org.thunderdog.challegram.tool.Screen;
+
+import java.util.Arrays;
+import java.util.List;
 
 import tgx.flavor.Flavor;
 
@@ -32,7 +37,7 @@ public class GroupCallActivity extends Activity {
   private static final int REQUEST_CAMERA = 2;
 
   private TextView titleView, stateView, listView;
-  private Button muteButton, cameraButton, switchButton;
+  private Button muteButton, cameraButton, switchButton, inviteButton;
   private View videoGrid;
   private boolean isJoining;
 
@@ -87,6 +92,14 @@ public class GroupCallActivity extends Activity {
     switchButton.setText(Lang.getString(R.string.VoiceChatSwitchCamera));
     switchButton.setOnClickListener(v -> Flavor.switchCallCamera());
     videoGrid = Flavor.createGroupVideoGrid(this);
+    inviteButton = new Button(this);
+    inviteButton.setText(Lang.getString(R.string.VoiceChatAddMembers));
+    inviteButton.setOnClickListener(v -> {
+      GroupCallService service = GroupCallService.current();
+      if (service != null) {
+        service.loadInvitees(invitees -> showInvitees(service, invitees));
+      }
+    });
 
     int width = ViewGroup.LayoutParams.MATCH_PARENT;
     int height = ViewGroup.LayoutParams.WRAP_CONTENT;
@@ -96,6 +109,7 @@ public class GroupCallActivity extends Activity {
       layout.addView(videoGrid, new LinearLayout.LayoutParams(width, 0, 2f));
     }
     layout.addView(scroll, new LinearLayout.LayoutParams(width, 0, 1f));
+    layout.addView(inviteButton, new LinearLayout.LayoutParams(width, height));
     layout.addView(muteButton, new LinearLayout.LayoutParams(width, height));
     layout.addView(cameraButton, new LinearLayout.LayoutParams(width, height));
     layout.addView(switchButton, new LinearLayout.LayoutParams(width, height));
@@ -154,6 +168,38 @@ public class GroupCallActivity extends Activity {
     super.onStop();
   }
 
+  private void showInvitees (GroupCallService service, List<GroupCallService.Invitee> invitees) {
+    if (isFinishing() || isDestroyed()) {
+      return;
+    }
+    if (invitees.isEmpty()) {
+      Toast.makeText(this, Lang.getString(R.string.VoiceChatNobodyToAdd), Toast.LENGTH_SHORT).show();
+      return;
+    }
+    String[] names = new String[invitees.size()];
+    for (int i = 0; i < names.length; i++) {
+      names[i] = invitees.get(i).name;
+    }
+    boolean[] checked = new boolean[names.length];
+    new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+      .setTitle(Lang.getString(R.string.VoiceChatAddMembers))
+      .setMultiChoiceItems(names, checked, (dialog, which, isChecked) -> checked[which] = isChecked)
+      .setNegativeButton(Lang.getString(R.string.Cancel), null)
+      .setPositiveButton(Lang.getString(R.string.VoiceChatSendInvite), (dialog, which) -> {
+        int count = 0;
+        long[] userIds = new long[checked.length];
+        for (int i = 0; i < checked.length; i++) {
+          if (checked[i]) {
+            userIds[count++] = invitees.get(i).userId;
+          }
+        }
+        if (count > 0 && GroupCallService.current() == service) {
+          service.invite(Arrays.copyOf(userIds, count));
+        }
+      })
+      .show();
+  }
+
   private TextView text (float size) {
     TextView view = new TextView(this);
     view.setTextColor(Color.WHITE);
@@ -174,12 +220,14 @@ public class GroupCallActivity extends Activity {
       stateView.setText(Lang.getString(R.string.VoipConnecting));
       muteButton.setEnabled(false);
       cameraButton.setEnabled(false);
+      inviteButton.setEnabled(false);
       switchButton.setVisibility(View.GONE);
       return;
     }
     isJoining = false;
     // No-op unless it changes; the service may have started after the screen
     service.setViewVisible(true);
+    inviteButton.setEnabled(service.isConnected());
     cameraButton.setEnabled(service.canToggleCamera());
     cameraButton.setText(Lang.getString(service.isCameraWanted() ? R.string.VoiceChatCameraOff : R.string.VoiceChatCameraOn));
     String[] keys = service.videoKeys();
