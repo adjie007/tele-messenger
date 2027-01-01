@@ -511,10 +511,14 @@ public class VaultPinController extends ViewController<VaultPinController.Args> 
   }
 
   private void finishSuccess () {
-    navigateBack();
-    if (callback != null) {
-      callback.onVaultPinFinished(true);
+    final Callback callback = this.callback;
+    final ViewController<?> previous = previousStackItem();
+    if (callback != null && previous != null) {
+      // The callback may open a screen, which navigation ignores while this one is closing.
+      // Posted, so that the closing transition has fully finished.
+      previous.addOneShotFocusListener(() -> UI.post(() -> callback.onVaultPinFinished(true)));
     }
+    navigateBack();
   }
 
   @Override
