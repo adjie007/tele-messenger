@@ -60,6 +60,7 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
   private static final String EXTRA_AFTER_CALL_ID = "after_call_id";
   private static final String EXTRA_VIDEO = "video";
   private static final String EXTRA_USER_IDS = "user_ids";
+  private static final String EXTRA_COPY_LINK = "copy_link";
   private static final int NOTIFICATION_ID = 0x6743;
   private static final int E2E_TIMEOUT_MS = 50;
 
@@ -81,6 +82,7 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
   private int upgradeCallId, afterCallId;
   private boolean isVideoCall;
   private @Nullable long[] userIdsToInvite;
+  private boolean needCopyLink;
   private static int upgradedAccountId, upgradedCallId;
   private String inputKey = "";
   private final List<PendingParticipant> pendingParticipants = new ArrayList<>();
@@ -113,13 +115,43 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
   }
 
   /** Turns a private call into an encrypted group call and invites the users to it */
-  public static void upgrade (Context context, int accountId, int callId, long[] userIds, boolean isVideo) {
+  public static void upgrade (Context context, int accountId, int callId, long[] userIds, boolean isVideo, boolean copyLink) {
     Intent intent = new Intent(context, GroupCallService.class);
     intent.putExtra(EXTRA_ACCOUNT_ID, accountId);
     intent.putExtra(EXTRA_UPGRADE_CALL_ID, callId);
     intent.putExtra(EXTRA_USER_IDS, userIds);
     intent.putExtra(EXTRA_VIDEO, isVideo);
+    intent.putExtra(EXTRA_COPY_LINK, copyLink);
     ContextCompat.startForegroundService(context, intent);
+  }
+
+  public @Nullable Tdlib tdlib () {
+    return tdlib;
+  }
+
+  /** The way for anyone to join, to be sent by hand */
+  public void copyInviteLink () {
+    Tdlib tdlib = this.tdlib;
+    if (tdlib == null || !isJoined) {
+      return;
+    }
+    if (isConference) {
+      tdlib.send(new TdApi.GetGroupCall(groupCallId), (groupCall, error) -> UI.post(() -> {
+        if (groupCall != null && !StringUtils.isEmpty(groupCall.inviteLink)) {
+          UI.copyText(groupCall.inviteLink, R.string.CopiedLink);
+        } else if (error != null) {
+          UI.showError(error);
+        }
+      }));
+    } else {
+      tdlib.send(new TdApi.GetVideoChatInviteLink(groupCallId, false), (link, error) -> UI.post(() -> {
+        if (link != null) {
+          UI.copyText(link.url, R.string.CopiedLink);
+        } else {
+          UI.showError(error);
+        }
+      }));
+    }
   }
 
   /** Follows the other side of a private call into the group call it was turned into */
@@ -229,6 +261,7 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
       afterCallId = intent.getIntExtra(EXTRA_AFTER_CALL_ID, 0);
       isVideoCall = intent.getBooleanExtra(EXTRA_VIDEO, false);
       userIdsToInvite = intent.getLongArrayExtra(EXTRA_USER_IDS);
+      needCopyLink = intent.getBooleanExtra(EXTRA_COPY_LINK, false);
     }
     if (!showForeground()) {
       // Refused with the microphone; Android crashes an app whose service doesn't show in
@@ -247,6 +280,7 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
     } else if (newUpgradeCallId != 0) {
       // Add Member again while the call is being moved
       long[] userIds = intent.getLongArrayExtra(EXTRA_USER_IDS);
+      needCopyLink |= inputGroupCall == null && intent.getBooleanExtra(EXTRA_COPY_LINK, false);
       if (userIds != null) {
         if (inputGroupCall != null) {
           invite(userIds);
@@ -459,6 +493,10 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
     if (userIdsToInvite != null) {
       invite(userIdsToInvite);
       userIdsToInvite = null;
+    }
+    if (needCopyLink) {
+      needCopyLink = false;
+      UI.copyText(inviteLink, R.string.CopiedLink);
     }
     takeOver(controller);
   }
@@ -919,6 +957,7 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
     inputKey = "";
     isConference = isVideoCall = false;
     upgradeCallId = afterCallId = 0;
+    needCopyLink = false;
     userIdsToInvite = null;
     emojis = null;
     pendingParticipants.clear();

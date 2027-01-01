@@ -1,0 +1,84 @@
+diff --git a/tgcalls/v2/ContentNegotiation.h b/tgcalls/v2/ContentNegotiation.h
+index 4483027..209c28d 100644
+--- a/tgcalls/v2/ContentNegotiation.h
++++ b/tgcalls/v2/ContentNegotiation.h
+@@ -59,6 +59,9 @@ public:
+     std::string addOutgoingChannel(signaling::MediaContent::Type mediaType);
+     void removeOutgoingChannel(std::string const &id);
+     
++    // Offers again what is already negotiated
++    void requestNegotiation() { _needNegotiation = true; }
++
+     std::unique_ptr<NegotiationContents> getPendingOffer();
+     std::unique_ptr<NegotiationContents> setRemoteNegotiationContent(std::unique_ptr<NegotiationContents> &&remoteNegotiationContent);
+     
+diff --git a/tgcalls/v2/InstanceV2Impl.cpp b/tgcalls/v2/InstanceV2Impl.cpp
+index 2e88d21..1b3f711 100644
+--- a/tgcalls/v2/InstanceV2Impl.cpp
++++ b/tgcalls/v2/InstanceV2Impl.cpp
+@@ -1654,6 +1654,42 @@ public:
+         });
+     }
+ 
++    // A channel of an earlier video stays after the other side turns it off, so what is
++    // negotiated now tells
++    bool isRemoteVideoNegotiated() const {
++        const auto state = _contentNegotiationContext->coordinatedState();
++        if (!state) {
++            return false;
++        }
++        for (const auto &content : state->incomingContents) {
++            if (content.type == signaling::MediaContent::Type::Video) {
++                return true;
++            }
++        }
++        return false;
++    }
++
++    // Some clients, Telegram Web among them, report their video as on but offer it only when
++    // they get an offer of ours
++    void askForMissingVideo(int attemptsLeft) {
++        _isAskingForVideo = true;
++        const auto weak = std::weak_ptr<InstanceV2ImplInternal>(shared_from_this());
++        _threads->getMediaThread()->PostDelayedTask([weak, attemptsLeft]() {
++            const auto strong = weak.lock();
++            if (!strong) {
++                return;
++            }
++            if (!strong->_isRemoteVideoOn || strong->isRemoteVideoNegotiated() || attemptsLeft == 0) {
++                strong->_isAskingForVideo = false;
++                return;
++            }
++            RTC_LOG(LS_INFO) << "Remote video is on but not offered, offering again";
++            strong->_contentNegotiationContext->requestNegotiation();
++            strong->sendOfferIfNeeded();
++            strong->askForMissingVideo(attemptsLeft - 1);
++        }, webrtc::TimeDelta::Millis(1500));
++    }
++
+     void sendOfferIfNeeded() {
+         if (const auto offer = _contentNegotiationContext->getPendingOffer()) {
+             signaling::NegotiateChannelsMessage data;
+@@ -1844,6 +1880,13 @@ public:
+             }
+ 
+             if (_remoteMediaStateUpdated) {
++                const bool wasRemoteVideoOn = _isRemoteVideoOn;
++                _isRemoteVideoOn = mediaState->videoState == signaling::MediaStateMessage::VideoState::Active ||
++                    mediaState->screencastState == signaling::MediaStateMessage::VideoState::Active;
++                // Once for each time it is turned on
++                if (_isRemoteVideoOn && !wasRemoteVideoOn && !isRemoteVideoNegotiated() && !_isAskingForVideo) {
++                    askForMissingVideo(3);
++                }
+                 _remoteMediaStateUpdated(mappedAudioState, effectiveVideoState);
+             }
+ 
+@@ -2298,6 +2341,8 @@ private:
+ 
+     std::unique_ptr<IncomingV2AudioChannel> _incomingAudioChannel;
+     std::unique_ptr<IncomingV2VideoChannel> _incomingVideoChannel;
++    bool _isRemoteVideoOn = false;
++    bool _isAskingForVideo = false;
+     std::unique_ptr<IncomingV2VideoChannel> _incomingScreencastChannel;
+ 
+     std::weak_ptr<webrtc::VideoSinkInterface<webrtc::VideoFrame>> _currentSink;

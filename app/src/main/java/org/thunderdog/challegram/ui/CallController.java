@@ -44,8 +44,8 @@ import androidx.annotation.Nullable;
 
 import org.drinkless.tdlib.TdApi;
 import org.thunderdog.challegram.BaseActivity;
+import org.thunderdog.challegram.AddPeopleDialog;
 import org.thunderdog.challegram.BuildConfig;
-import org.thunderdog.challegram.GroupCallActivity;
 import org.thunderdog.challegram.CallActivity;
 import org.thunderdog.challegram.Log;
 import org.thunderdog.challegram.R;
@@ -1208,12 +1208,25 @@ public class CallController extends ViewController<CallController.Arguments> imp
       if (isDestroyed() || call.id != callId || !canAddMembers()) {
         return;
       }
-      GroupCallActivity.showPicker(context(), invitees, userIds -> {
-        if (call.id == callId && canAddMembers()) {
-          GroupCallService.upgrade(context(), tdlib.id(), callId, userIds, CallVideo.isCameraWanted());
+      AddPeopleDialog.show(context(), tdlib, invitees, Lang.getString(R.string.Call), new AddPeopleDialog.Callback() {
+        @Override
+        public void onPicked (long[] userIds) {
+          upgradeCall(callId, userIds, false);
+        }
+
+        @Override
+        public void onInviteLink () {
+          // The link exists only once the call is a group call
+          upgradeCall(callId, new long[0], true);
         }
       });
     });
+  }
+
+  private void upgradeCall (int callId, long[] userIds, boolean copyLink) {
+    if (call.id == callId && canAddMembers()) {
+      GroupCallService.upgrade(context(), tdlib.id(), callId, userIds, CallVideo.isCameraWanted(), copyLink);
+    }
   }
 
   private void updateCallState () {

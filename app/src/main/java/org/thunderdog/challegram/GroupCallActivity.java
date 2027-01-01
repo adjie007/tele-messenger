@@ -2,7 +2,6 @@ package org.thunderdog.challegram;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.KeyguardManager;
 import android.content.Context;
 import android.content.Intent;
@@ -19,13 +18,12 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import org.thunderdog.challegram.core.Lang;
 import org.thunderdog.challegram.service.GroupCallService;
+import org.thunderdog.challegram.telegram.Tdlib;
 import org.thunderdog.challegram.tool.Screen;
 
-import java.util.Arrays;
 import java.util.List;
 
 import tgx.flavor.Flavor;
@@ -213,48 +211,26 @@ public class GroupCallActivity extends Activity {
   }
 
   private void showInvitees (GroupCallService service, List<GroupCallService.Invitee> invitees) {
-    if (isFinishing() || isDestroyed()) {
+    Tdlib tdlib = service.tdlib();
+    if (isFinishing() || isDestroyed() || tdlib == null) {
       return;
     }
-    showPicker(this, invitees, userIds -> {
-      if (GroupCallService.current() == service) {
-        service.invite(userIds);
+    String action = Lang.getString(service.isOfGroup() ? R.string.VoiceChatSendInvite : R.string.Call);
+    AddPeopleDialog.show(this, tdlib, invitees, action, new AddPeopleDialog.Callback() {
+      @Override
+      public void onPicked (long[] userIds) {
+        if (GroupCallService.current() == service) {
+          service.invite(userIds);
+        }
+      }
+
+      @Override
+      public void onInviteLink () {
+        if (GroupCallService.current() == service) {
+          service.copyInviteLink();
+        }
       }
     });
-  }
-
-  public interface PickCallback {
-    void onPicked (long[] userIds);
-  }
-
-  /** Lets choose whom to add to a call */
-  public static void showPicker (Context context, List<GroupCallService.Invitee> invitees, PickCallback callback) {
-    if (invitees.isEmpty()) {
-      Toast.makeText(context, Lang.getString(R.string.VoiceChatNobodyToAdd), Toast.LENGTH_SHORT).show();
-      return;
-    }
-    String[] names = new String[invitees.size()];
-    for (int i = 0; i < names.length; i++) {
-      names[i] = invitees.get(i).name;
-    }
-    boolean[] checked = new boolean[names.length];
-    new AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-      .setTitle(Lang.getString(R.string.VoiceChatAddMembers))
-      .setMultiChoiceItems(names, checked, (dialog, which, isChecked) -> checked[which] = isChecked)
-      .setNegativeButton(Lang.getString(R.string.Cancel), null)
-      .setPositiveButton(Lang.getString(R.string.VoiceChatSendInvite), (dialog, which) -> {
-        int count = 0;
-        long[] userIds = new long[checked.length];
-        for (int i = 0; i < checked.length; i++) {
-          if (checked[i]) {
-            userIds[count++] = invitees.get(i).userId;
-          }
-        }
-        if (count > 0) {
-          callback.onPicked(Arrays.copyOf(userIds, count));
-        }
-      })
-      .show();
   }
 
   private TextView text (float size) {

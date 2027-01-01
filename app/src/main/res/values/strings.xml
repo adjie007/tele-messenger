@@ -802,6 +802,8 @@
   <string name="GroupCallIncoming">Incoming group call</string>
   <string name="GroupCallIncomingVideo">Incoming group video call</string>
   <string name="GroupCallEndCurrentFirst">End the current call first, then join from the invitation in the chat</string>
+  <string name="AddPeople">Add People</string>
+  <string name="InviteViaLink">Invite via Link</string>
   <string name="GroupCallUnlockFirst">Unlock the app, then tap Answer on the notification again</string>
   <string name="GroupCallTapToJoin">Tap to join the group call</string>
   <string name="GroupCallInviteFailed">Couldn\'t invite %1$s. They may not allow it</string>
