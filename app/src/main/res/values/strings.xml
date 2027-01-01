@@ -798,6 +798,9 @@
   <string name="GroupCallInvitationSent">Invitation to a group call</string>
   <string name="GroupCallEnded">Group call ended</string>
   <string name="GroupCallMissed">Missed group call</string>
+  <string name="GroupCallUpgradeFailed">Couldn\'t move to a group call</string>
+  <string name="GroupCallTapToJoin">Tap to join the group call</string>
+  <string name="GroupCallInviteFailed">Couldn\'t invite %1$s. They may not allow it</string>
   <string name="VoiceChatAddMembers">Add Members</string>
   <string name="VoiceChatSendInvite">Invite</string>
   <string name="VoiceChatNobodyToAdd">No members to add</string>

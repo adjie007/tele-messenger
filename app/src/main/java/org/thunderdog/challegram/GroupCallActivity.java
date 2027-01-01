@@ -3,6 +3,7 @@ package org.thunderdog.challegram;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -185,8 +186,21 @@ public class GroupCallActivity extends Activity {
     if (isFinishing() || isDestroyed()) {
       return;
     }
+    showPicker(this, invitees, userIds -> {
+      if (GroupCallService.current() == service) {
+        service.invite(userIds);
+      }
+    });
+  }
+
+  public interface PickCallback {
+    void onPicked (long[] userIds);
+  }
+
+  /** Lets choose whom to add to a call */
+  public static void showPicker (Context context, List<GroupCallService.Invitee> invitees, PickCallback callback) {
     if (invitees.isEmpty()) {
-      Toast.makeText(this, Lang.getString(R.string.VoiceChatNobodyToAdd), Toast.LENGTH_SHORT).show();
+      Toast.makeText(context, Lang.getString(R.string.VoiceChatNobodyToAdd), Toast.LENGTH_SHORT).show();
       return;
     }
     String[] names = new String[invitees.size()];
@@ -194,7 +208,7 @@ public class GroupCallActivity extends Activity {
       names[i] = invitees.get(i).name;
     }
     boolean[] checked = new boolean[names.length];
-    new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+    new AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
       .setTitle(Lang.getString(R.string.VoiceChatAddMembers))
       .setMultiChoiceItems(names, checked, (dialog, which, isChecked) -> checked[which] = isChecked)
       .setNegativeButton(Lang.getString(R.string.Cancel), null)
@@ -206,8 +220,8 @@ public class GroupCallActivity extends Activity {
             userIds[count++] = invitees.get(i).userId;
           }
         }
-        if (count > 0 && GroupCallService.current() == service) {
-          service.invite(Arrays.copyOf(userIds, count));
+        if (count > 0) {
+          callback.onPicked(Arrays.copyOf(userIds, count));
         }
       })
       .show();
@@ -241,8 +255,6 @@ public class GroupCallActivity extends Activity {
     // No-op unless it changes; the service may have started after the screen
     service.setViewVisible(true);
     inviteButton.setEnabled(service.isConnected());
-    // Members of a group only; a call without one has no list of them
-    inviteButton.setVisibility(service.isOfGroup() ? View.VISIBLE : View.GONE);
     cameraButton.setEnabled(service.canToggleCamera());
     cameraButton.setText(Lang.getString(service.isCameraWanted() ? R.string.VoiceChatCameraOff : R.string.VoiceChatCameraOn));
     String[] keys = service.videoKeys();

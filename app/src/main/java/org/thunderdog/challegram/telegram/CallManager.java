@@ -50,6 +50,7 @@ import org.thunderdog.challegram.tool.Intents;
 import org.thunderdog.challegram.tool.UI;
 import org.thunderdog.challegram.ui.CallController;
 import org.thunderdog.challegram.unsorted.AppContext;
+import org.thunderdog.challegram.voip.CallVideo;
 import org.thunderdog.challegram.unsorted.Passcode;
 import org.thunderdog.challegram.unsorted.Settings;
 import org.thunderdog.challegram.voip.VoIP;
@@ -447,6 +448,12 @@ public class CallManager implements GlobalCallListener, UI.StateListener {
       if (isOtherCall && currentCallTdlib.cache().getCall(currentCall.id) != null) {
         return;
       }
+      boolean isCurrent = currentCall != null && currentCallTdlib.id() == tdlib.id() && currentCall.id == call.id;
+      // Before the service of the call stops: a foreground service still runs, and the camera
+      // state is still that of the call
+      if (isCurrent) {
+        followIntoGroupCall(tdlib, call);
+      }
       setCurrentCall(null, null);
 
       Runnable act;
@@ -455,6 +462,26 @@ public class CallManager implements GlobalCallListener, UI.StateListener {
       }
     } else {
       setCurrentCall(tdlib, call);
+    }
+  }
+
+  /** The other side turned the private call into a group call */
+  private void followIntoGroupCall (Tdlib tdlib, TdApi.Call call) {
+    if (!BuildConfig.CALLS_AVAILABLE || call.state.getConstructor() != TdApi.CallStateDiscarded.CONSTRUCTOR ||
+      GroupCallService.hasUpgraded(tdlib.id(), call.id)) {
+      return;
+    }
+    TdApi.CallDiscardReason reason = ((TdApi.CallStateDiscarded) call.state).reason;
+    if (reason.getConstructor() != TdApi.CallDiscardReasonUpgradeToGroupCall.CONSTRUCTOR) {
+      return;
+    }
+    String inviteLink = ((TdApi.CallDiscardReasonUpgradeToGroupCall) reason).inviteLink;
+    try {
+      GroupCallService.joinAfterCall(AppContext.get(), tdlib.id(), call.id, inviteLink, CallVideo.isCameraWanted());
+    } catch (Throwable t) {
+      // Android refuses to start it from background
+      Log.e(Log.TAG_VOIP, "Unable to follow into the group call", t);
+      GroupCallService.showJoinNotification(AppContext.get(), tdlib.id(), inviteLink);
     }
   }
 

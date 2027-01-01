@@ -23,6 +23,7 @@ public final class GroupCallController {
 
   private final Callback callback;
   private long nativePtr;
+  private boolean hasUsedCamera;
 
   public GroupCallController (@NonNull Callback callback, boolean isConference) {
     this.callback = callback;
@@ -60,6 +61,7 @@ public final class GroupCallController {
 
   public void setVideoEnabled (boolean isEnabled) {
     if (nativePtr != 0) {
+      hasUsedCamera |= isEnabled;
       updateVideoEnabled(nativePtr, isEnabled);
     }
   }
@@ -87,7 +89,10 @@ public final class GroupCallController {
   public void release () {
     if (nativePtr != 0) {
       // The camera must be stopped before the native video source is freed
-      Flavor.releaseCallCamera();
+      // Not the camera of a private call that goes on
+      if (hasUsedCamera) {
+        Flavor.releaseCallCamera();
+      }
       destroyInstance(nativePtr);
       nativePtr = 0;
     }

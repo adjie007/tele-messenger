@@ -45,6 +45,7 @@ import androidx.annotation.Nullable;
 import org.drinkless.tdlib.TdApi;
 import org.thunderdog.challegram.BaseActivity;
 import org.thunderdog.challegram.BuildConfig;
+import org.thunderdog.challegram.GroupCallActivity;
 import org.thunderdog.challegram.CallActivity;
 import org.thunderdog.challegram.Log;
 import org.thunderdog.challegram.R;
@@ -53,6 +54,7 @@ import org.thunderdog.challegram.core.Lang;
 import org.thunderdog.challegram.data.TD;
 import org.thunderdog.challegram.emoji.Emoji;
 import org.thunderdog.challegram.navigation.ViewController;
+import org.thunderdog.challegram.service.GroupCallService;
 import org.thunderdog.challegram.service.TGCallService;
 import org.thunderdog.challegram.support.ViewSupport;
 import org.thunderdog.challegram.telegram.Tdlib;
@@ -91,6 +93,8 @@ import me.vkryl.android.widget.FrameLayoutFix;
 import me.vkryl.core.ColorUtils;
 import me.vkryl.core.MathUtils;
 import me.vkryl.core.StringUtils;
+import java.util.Collections;
+
 import tgx.flavor.Flavor;
 import tgx.td.ChatId;
 
@@ -286,7 +290,7 @@ public class CallController extends ViewController<CallController.Arguments> imp
   private FrameLayoutFix buttonWrap;
   private ButtonView muteButtonView, speakerButtonView;
   private ButtonView cameraButtonView, switchCameraButtonView;
-  private ButtonView screenButtonView;
+  private ButtonView screenButtonView, addMemberButtonView;
   private @Nullable View videoView;
 
   private float lastHeaderFactor;
@@ -808,6 +812,16 @@ public class CallController extends ViewController<CallController.Arguments> imp
       screenButtonView.setLayoutParams(screenParams);
       screenButtonView.setVisibility(View.INVISIBLE);
       buttonWrap.addView(screenButtonView);
+
+      addMemberButtonView = new ButtonView(context);
+      addMemberButtonView.setId(R.id.btn_callAddMember);
+      addMemberButtonView.setOnClickListener(this);
+      addMemberButtonView.setIcon(R.drawable.baseline_person_add_24);
+      FrameLayoutFix.LayoutParams addParams = FrameLayoutFix.newParams(Screen.dp(56f), Screen.dp(72f), Gravity.RIGHT | Gravity.TOP);
+      addParams.rightMargin = Screen.dp(64f);
+      addMemberButtonView.setLayoutParams(addParams);
+      addMemberButtonView.setVisibility(View.INVISIBLE);
+      buttonWrap.addView(addMemberButtonView);
     }
     Views.setPaddingBottom(buttonWrap, extraBottomInset);
     Drawable drawable = ScrimUtil.makeCubicGradientScrimDrawable(0xff000000, 2, Gravity.BOTTOM, false);
@@ -1023,6 +1037,8 @@ public class CallController extends ViewController<CallController.Arguments> imp
       if (!TD.isFinished(call)) {
         toggleCamera();
       }
+    } else if (viewId == R.id.btn_callAddMember) {
+      addMembers();
     } else if (viewId == R.id.btn_callScreen) {
       if (!TD.isFinished(call)) {
         toggleScreenShare();
@@ -1100,7 +1116,8 @@ public class CallController extends ViewController<CallController.Arguments> imp
     }
     this.previousCallState = this.call.state;
     boolean prevIsActive = this.call.state.getConstructor() == TdApi.CallStateReady.CONSTRUCTOR;
-    boolean callEnded = call.state.getConstructor() == TdApi.CallStateHangingUp.CONSTRUCTOR || (call.state.getConstructor() == TdApi.CallStateDiscarded.CONSTRUCTOR && ((TdApi.CallStateDiscarded) call.state).reason.getConstructor() == TdApi.CallDiscardReasonHungUp.CONSTRUCTOR);
+    boolean callEnded = call.state.getConstructor() == TdApi.CallStateHangingUp.CONSTRUCTOR || (call.state.getConstructor() == TdApi.CallStateDiscarded.CONSTRUCTOR && (((TdApi.CallStateDiscarded) call.state).reason.getConstructor() == TdApi.CallDiscardReasonHungUp.CONSTRUCTOR ||
+      ((TdApi.CallStateDiscarded) call.state).reason.getConstructor() == TdApi.CallDiscardReasonUpgradeToGroupCall.CONSTRUCTOR));
 
     this.call = call;
     this.callDuration = 0;
@@ -1177,6 +1194,28 @@ public class CallController extends ViewController<CallController.Arguments> imp
 
   private long callDuration;
 
+  private boolean canAddMembers () {
+    return call.state.getConstructor() == TdApi.CallStateReady.CONSTRUCTOR &&
+      ((TdApi.CallStateReady) call.state).isGroupCallSupported && !GroupCallService.isUpgrading();
+  }
+
+  private void addMembers () {
+    if (!canAddMembers()) {
+      return;
+    }
+    final int callId = call.id;
+    GroupCallService.loadContacts(tdlib, Collections.singleton(call.userId), invitees -> {
+      if (isDestroyed() || call.id != callId || !canAddMembers()) {
+        return;
+      }
+      GroupCallActivity.showPicker(context(), invitees, userIds -> {
+        if (call.id == callId && canAddMembers()) {
+          GroupCallService.upgrade(context(), tdlib.id(), callId, userIds, CallVideo.isCameraWanted());
+        }
+      });
+    });
+  }
+
   private void updateCallState () {
     updateLoop();
     String str;
@@ -1206,6 +1245,9 @@ public class CallController extends ViewController<CallController.Arguments> imp
         switchCameraButtonView.setVisibility(View.INVISIBLE);
       }
       updateVideoButtons();
+    }
+    if (addMemberButtonView != null) {
+      addMemberButtonView.setVisibility(canAddMembers() ? View.VISIBLE : View.INVISIBLE);
     }
     updateEmoji();
     updateFlashing();

@@ -3021,6 +3021,8 @@ public class TD {
             return R.raw.voip_fail; // Failed to connect
           case TdApi.CallDiscardReasonEmpty.CONSTRUCTOR:
             return 0; // Accepted on other device
+          case TdApi.CallDiscardReasonUpgradeToGroupCall.CONSTRUCTOR:
+            return 0; // Goes on as a group call
         }
         return R.raw.voip_busy;
     }

@@ -1,6 +1,6 @@
 # Rancangan: tambah orang ke panggilan 1-1
 
-Status: disetujui 2027-01-01. Tahap 1 dirilis di 1.0.1870.
+Status: disetujui 2027-01-01. Tahap 1 dirilis di 1.0.1870, tahap 2 di 1.0.1871.
 
 ## Tujuan
 
