@@ -2491,9 +2491,29 @@ public class TdlibUi extends Handler {
     openChat(context, 0, new TdApi.SearchPublicChat(videoChatOrLiveStreamInvitation.chatUsername), new ChatOpenParameters().urlOpenParameters(openParameters).videoChatOrLiveStreamInvitation(videoChatOrLiveStreamInvitation).keepStack().openProfileInCaseOfPrivateChat());
   }
 
-  private void joinGroupCall (final TdlibDelegate context, final TdApi.InputGroupCall inputGroupCall, final @Nullable UrlOpenParameters openParameters) {
-    // TODO join group call
-    showLinkTooltip(tdlib, R.drawable.baseline_warning_24, Lang.getString(R.string.InternalUrlUnsupported), openParameters);
+  public void joinGroupCall (final TdlibDelegate context, final TdApi.InputGroupCall inputGroupCall, final @Nullable UrlOpenParameters openParameters) {
+    if (!BuildConfig.CALLS_AVAILABLE) {
+      showLinkTooltip(tdlib, R.drawable.baseline_warning_24, Lang.getString(R.string.InternalUrlUnsupported), openParameters);
+      return;
+    }
+    post(() -> {
+      if (tdlib.context().calls().promptActiveCall()) {
+        return;
+      }
+      android.content.Intent intent = new android.content.Intent(context.context(), org.thunderdog.challegram.GroupCallActivity.class);
+      intent.putExtra(org.thunderdog.challegram.GroupCallActivity.EXTRA_ACCOUNT_ID, tdlib.id());
+      if (inputGroupCall instanceof TdApi.InputGroupCallLink) {
+        intent.putExtra(org.thunderdog.challegram.GroupCallActivity.EXTRA_INVITE_LINK,
+          ((TdApi.InputGroupCallLink) inputGroupCall).link);
+      } else if (inputGroupCall instanceof TdApi.InputGroupCallMessage) {
+        TdApi.InputGroupCallMessage message = (TdApi.InputGroupCallMessage) inputGroupCall;
+        intent.putExtra(org.thunderdog.challegram.GroupCallActivity.EXTRA_MESSAGE_CHAT_ID, message.chatId);
+        intent.putExtra(org.thunderdog.challegram.GroupCallActivity.EXTRA_MESSAGE_ID, message.messageId);
+      } else {
+        return;
+      }
+      context.context().startActivity(intent);
+    });
   }
 
   private static final int BOT_MODE_START = 0;

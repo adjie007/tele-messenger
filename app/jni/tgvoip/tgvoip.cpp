@@ -31,6 +31,7 @@
 #include <tgcalls/VideoCaptureInterface.h>
 #include <tgcalls/StaticThreads.h>
 #include <tgcalls/group/GroupInstanceCustomImpl.h>
+#include <mutex>
 #include <platform/android/AndroidInterface.h>
 #include <platform/android/AndroidContext.h>
 
@@ -913,7 +914,15 @@ JNI_OBJECT_FUNC(void, voip_TgCallsController, destroyInstance, jlong ptr) {
 // Group calls
 
 #ifndef DISABLE_TGCALLS
+// Users of the incoming audio, filled from the participants. Encrypted audio can't be decrypted
+// without knowing whose it is
+struct GroupAudioSources {
+  std::mutex mutex;
+  std::map<uint32_t, int64_t> userIds;
+};
+
 struct GroupCallContext {
+  std::shared_ptr<GroupAudioSources> audioSources = std::make_shared<GroupAudioSources>();
   std::unique_ptr<tgcalls::GroupInstanceCustomImpl> instance;
   std::shared_ptr<JniWrapper> javaController;
   // Created on the first use of the camera, and kept until the end of the call
@@ -932,7 +941,7 @@ public:
 };
 #endif
 
-JNI_OBJECT_FUNC(jlong, voip_GroupCallController, newInstance) {
+JNI_OBJECT_FUNC(jlong, voip_GroupCallController, newInstance, jboolean jIsConference) {
 #ifndef DISABLE_TGCALLS
   if (!tgcalls::initialize(env)) {
     return 0;
@@ -951,7 +960,12 @@ JNI_OBJECT_FUNC(jlong, voip_GroupCallController, newInstance) {
       javaController->callVoid(env, "handleNetworkState", (jboolean) (isConnected ? JNI_TRUE : JNI_FALSE));
     });
   };
-  descriptor.requestMediaChannelDescriptions = [](
+  bool isConference = jIsConference == JNI_TRUE;
+  auto *context = new GroupCallContext;
+  context->javaController = javaController;
+
+  auto audioSources = context->audioSources;
+  descriptor.requestMediaChannelDescriptions = [audioSources, isConference](
     std::vector<uint32_t> const &ssrcs,
     std::function<void(std::vector<tgcalls::MediaChannelDescription> &&)> completion
   ) -> std::shared_ptr<tgcalls::RequestMediaChannelDescriptionTask> {
@@ -960,6 +974,15 @@ JNI_OBJECT_FUNC(jlong, voip_GroupCallController, newInstance) {
       tgcalls::MediaChannelDescription description;
       description.type = tgcalls::MediaChannelDescription::Type::Audio;
       description.audioSsrc = ssrc;
+      if (isConference) {
+        std::lock_guard<std::mutex> lock(audioSources->mutex);
+        auto user = audioSources->userIds.find(ssrc);
+        if (user == audioSources->userIds.end()) {
+          // Asked again with the next packet of it
+          continue;
+        }
+        description.userId = user->second;
+      }
       descriptions.push_back(description);
     }
     completion(std::move(descriptions));
@@ -974,13 +997,54 @@ JNI_OBJECT_FUNC(jlong, voip_GroupCallController, newInstance) {
     );
   };
 
-  auto *context = new GroupCallContext;
-  context->javaController = javaController;
+  if (isConference) {
+    // Called for every frame on the threads of tgcalls, so not under the mutex of javaController
+    std::shared_ptr<_jobject> target(env->NewGlobalRef(thiz), [](jobject object) {
+      DoWithJNI([object](JNIEnv *env) {
+        env->DeleteGlobalRef(object);
+      });
+    });
+    descriptor.isConference = true;
+    descriptor.e2eEncryptDecrypt = [target](
+      std::vector<uint8_t> const &data, int64_t userId, bool isEncrypt, int32_t unencryptedPrefixSize
+    ) -> std::vector<uint8_t> {
+      std::vector<uint8_t> result;
+      DoWithJNI([&](JNIEnv *env) {
+        jclass clazz = env->GetObjectClass(target.get());
+        jmethodID methodId = env->GetMethodID(clazz, "handleE2e", "([BJZI)[B");
+        jbyteArray jData = toJavaByteArray(env, data);
+        auto jResult = (jbyteArray) env->CallObjectMethod(target.get(), methodId, jData,
+          (jlong) userId, (jboolean) (isEncrypt ? JNI_TRUE : JNI_FALSE), (jint) unencryptedPrefixSize);
+        if (env->ExceptionCheck()) {
+          env->ExceptionClear();
+        } else if (jResult != nullptr) {
+          jsize size = env->GetArrayLength(jResult);
+          result.resize((size_t) size);
+          env->GetByteArrayRegion(jResult, 0, size, (jbyte *) result.data());
+          env->DeleteLocalRef(jResult);
+        }
+        env->DeleteLocalRef(jData);
+        env->DeleteLocalRef(clazz);
+      });
+      return result;
+    };
+  }
+
   context->instance = std::make_unique<tgcalls::GroupInstanceCustomImpl>(std::move(descriptor));
   context->instance->setIsMuted(true);
   return jni::ptr_to_jlong(context);
 #else
   return 0;
+#endif
+}
+
+JNI_OBJECT_FUNC(void, voip_GroupCallController, setAudioSource, jlong ptr, jint jAudioSourceId, jlong jUserId) {
+#ifndef DISABLE_TGCALLS
+  auto context = jni::jlong_to_ptr<GroupCallContext *>(ptr);
+  if (context != nullptr) {
+    std::lock_guard<std::mutex> lock(context->audioSources->mutex);
+    context->audioSources->userIds[(uint32_t) jAudioSourceId] = (int64_t) jUserId;
+  }
 #endif
 }
 

@@ -9,6 +9,7 @@ import android.content.pm.ServiceInfo;
 import android.media.AudioManager;
 import android.os.Build;
 import android.os.IBinder;
+import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -35,6 +36,9 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import tgx.flavor.Flavor;
 
@@ -43,14 +47,28 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
   private static final String EXTRA_ACCOUNT_ID = "account_id";
   private static final String EXTRA_GROUP_CALL_ID = "group_call_id";
   private static final String EXTRA_CHAT_ID = "chat_id";
+  private static final String EXTRA_INVITE_LINK = "invite_link";
+  private static final String EXTRA_MESSAGE_CHAT_ID = "message_chat_id";
+  private static final String EXTRA_MESSAGE_ID = "message_id";
   private static final int NOTIFICATION_ID = 0x6743;
+  private static final int E2E_TIMEOUT_MS = 50;
 
   private static @Nullable GroupCallService current;
   private static @Nullable Runnable listener;
 
-  private @Nullable Tdlib tdlib;
+  // The two are read by the threads that encrypt the call
+  private volatile @Nullable Tdlib tdlib;
   private @Nullable GroupCallController controller;
-  private int groupCallId;
+  private volatile int groupCallId;
+  // TDLib holds the requests to encrypt while the call is joined, so none are sent then
+  private volatile boolean isE2eReady;
+  private boolean isSwitching;
+  // Set for an encrypted call that isn't of a group; its id is known only after it is joined
+  private @Nullable TdApi.InputGroupCall inputGroupCall;
+  private String inputKey = "";
+  private final List<PendingParticipant> pendingParticipants = new ArrayList<>();
+  private final Map<Integer, String[]> pendingEmojis = new LinkedHashMap<>();
+  private @Nullable String[] emojis;
   private long chatId;
   private boolean isJoined, isConnected, isMuted = true, isMutedByAdmin;
   private boolean isCameraWanted, isCameraOn, isViewVisible;
@@ -65,6 +83,26 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
     intent.putExtra(EXTRA_GROUP_CALL_ID, groupCallId);
     intent.putExtra(EXTRA_CHAT_ID, chatId);
     ContextCompat.startForegroundService(context, intent);
+  }
+
+  /** Joins an encrypted call that isn't of a group, by its link or by the message of an invitation */
+  public static void joinConference (Context context, int accountId, @Nullable String inviteLink, long messageChatId, long messageId) {
+    Intent intent = new Intent(context, GroupCallService.class);
+    intent.putExtra(EXTRA_ACCOUNT_ID, accountId);
+    intent.putExtra(EXTRA_INVITE_LINK, inviteLink);
+    intent.putExtra(EXTRA_MESSAGE_CHAT_ID, messageChatId);
+    intent.putExtra(EXTRA_MESSAGE_ID, messageId);
+    ContextCompat.startForegroundService(context, intent);
+  }
+
+  private static final class PendingParticipant {
+    final int groupCallId;
+    final TdApi.GroupCallParticipant participant;
+
+    PendingParticipant (int groupCallId, TdApi.GroupCallParticipant participant) {
+      this.groupCallId = groupCallId;
+      this.participant = participant;
+    }
   }
 
   public static @Nullable GroupCallService current () {
@@ -94,16 +132,28 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
     int newGroupCallId = intent != null ? intent.getIntExtra(EXTRA_GROUP_CALL_ID, 0) : 0;
     long newChatId = intent != null ? intent.getLongExtra(EXTRA_CHAT_ID, 0) : 0;
     Tdlib newTdlib = accountId >= 0 ? TdlibManager.getTdlib(accountId) : null;
-    if (newTdlib == null || newGroupCallId == 0) {
+    String inviteLink = intent != null ? intent.getStringExtra(EXTRA_INVITE_LINK) : null;
+    long messageChatId = intent != null ? intent.getLongExtra(EXTRA_MESSAGE_CHAT_ID, 0) : 0;
+    long messageId = intent != null ? intent.getLongExtra(EXTRA_MESSAGE_ID, 0) : 0;
+    TdApi.InputGroupCall input =
+      inviteLink != null ? new TdApi.InputGroupCallLink(inviteLink) :
+      messageId != 0 ? new TdApi.InputGroupCallMessage(messageChatId, messageId) : null;
+    String newInputKey = input != null ? inviteLink + "/" + messageChatId + "/" + messageId : "";
+    if (newTdlib == null || (newGroupCallId == 0 && input == null)) {
       stopSelf();
       return START_NOT_STICKY;
     }
-    boolean isSame = controller != null && tdlib == newTdlib && groupCallId == newGroupCallId;
+    boolean isSame = controller != null && tdlib == newTdlib &&
+      (input != null ? inputKey.equals(newInputKey) : inputGroupCall == null && groupCallId == newGroupCallId);
     if (!isSame) {
+      isSwitching = true;
       release(true);
+      isSwitching = false;
       tdlib = newTdlib;
       groupCallId = newGroupCallId;
       chatId = newChatId;
+      inputGroupCall = input;
+      inputKey = newInputKey;
     }
     if (!showForeground()) {
       leave();
@@ -123,7 +173,7 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
     builder
       .setSmallIcon(R.drawable.round_call_24_white)
       .setContentTitle(Lang.getString(R.string.VoiceChat))
-      .setContentText(tdlib != null ? tdlib.chatTitle(chatId) : null)
+      .setContentText(tdlib != null && chatId != 0 ? tdlib.chatTitle(chatId) : null)
       .setOngoing(true)
       .setContentIntent(PendingIntent.getActivity(this, NOTIFICATION_ID, open, Intents.mutabilityFlags(false)));
     try {
@@ -148,7 +198,7 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
     audio.setMode(AudioManager.MODE_IN_COMMUNICATION);
     audio.setSpeakerphoneOn(!audio.isWiredHeadsetOn() && !audio.isBluetoothA2dpOn());
 
-    GroupCallController newController = new GroupCallController(this);
+    GroupCallController newController = new GroupCallController(this, inputGroupCall != null);
     controller = newController;
     if (!newController.isCreated()) {
       fail(null);
@@ -157,6 +207,11 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
     Tdlib tdlib = this.tdlib;
     int callId = groupCallId;
     tdlib.listeners().subscribeForGlobalUpdates(this);
+    if (inputGroupCall != null) {
+      newController.requestJoinPayload();
+      notifyListener();
+      return;
+    }
     // Updates of participants come only after the call is received
     tdlib.send(new TdApi.GetGroupCall(callId), (groupCall, error) -> UI.post(() -> {
       if (controller != newController) {
@@ -180,6 +235,36 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
     }
     TdApi.GroupCallJoinParameters parameters =
       new TdApi.GroupCallJoinParameters(audioSourceId, payload, isMuted, false);
+    if (inputGroupCall != null) {
+      tdlib.send(new TdApi.JoinGroupCall(inputGroupCall, parameters), (info, error) -> UI.post(() -> {
+        if (controller != joining) {
+          // Left while joining
+          if (info != null) {
+            tdlib.client().send(new TdApi.LeaveGroupCall(info.groupCallId), tdlib.silentHandler());
+          }
+          return;
+        }
+        if (error != null) {
+          fail(error);
+          return;
+        }
+        groupCallId = info.groupCallId;
+        // What came before the id of the call was known
+        for (PendingParticipant pending : pendingParticipants) {
+          if (pending.groupCallId == groupCallId) {
+            applyParticipant(pending.participant);
+          }
+        }
+        pendingParticipants.clear();
+        String[] pending = pendingEmojis.get(groupCallId);
+        if (pending != null) {
+          emojis = pending;
+        }
+        pendingEmojis.clear();
+        onJoined(joining, info.joinPayload);
+      }));
+      return;
+    }
     tdlib.send(new TdApi.JoinVideoChat(groupCallId, null, parameters, ""), (response, error) -> UI.post(() -> {
       if (controller != joining) {
         return;
@@ -188,17 +273,77 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
         fail(error);
         return;
       }
-      joining.applyJoinResponse(response.text);
-      joining.setMuted(isMuted);
-      isJoined = true;
-      tdlib.client().send(new TdApi.LoadGroupCallParticipants(groupCallId, 100), tdlib.silentHandler());
-      // Again after a rejoin
-      if (isCameraOn) {
-        sendVideoEnabled(true);
-      }
-      updateVideos();
-      notifyListener();
+      onJoined(joining, response.text);
     }));
+  }
+
+  private void onJoined (GroupCallController joining, String joinPayload) {
+    Tdlib tdlib = this.tdlib;
+    if (tdlib == null) {
+      return;
+    }
+    joining.applyJoinResponse(joinPayload);
+    joining.setMuted(isMuted);
+    isJoined = true;
+    isE2eReady = true;
+    tdlib.client().send(new TdApi.LoadGroupCallParticipants(groupCallId, 100), tdlib.silentHandler());
+    // Again after a rejoin
+    if (isCameraOn) {
+      sendVideoEnabled(true);
+    }
+    updateVideos();
+    notifyListener();
+  }
+
+  @Override
+  public @Nullable byte[] onTransformData (@NonNull byte[] data, long userId, boolean isEncrypt, int unencryptedPrefixSize) {
+    Tdlib tdlib = this.tdlib;
+    int callId = groupCallId;
+    if (tdlib == null || callId == 0 || !isE2eReady) {
+      return null;
+    }
+    TdApi.Function<TdApi.Data> function = isEncrypt ?
+      new TdApi.EncryptGroupCallData(callId, new TdApi.GroupCallDataChannelMain(), data, unencryptedPrefixSize) :
+      new TdApi.DecryptGroupCallData(callId, new TdApi.MessageSenderUser(userId), new TdApi.GroupCallDataChannelMain(), data);
+    CountDownLatch latch = new CountDownLatch(1);
+    AtomicReference<byte[]> result = new AtomicReference<>();
+    tdlib.client().send(function, object -> {
+      if (object.getConstructor() == TdApi.Data.CONSTRUCTOR) {
+        result.set(((TdApi.Data) object).data);
+      }
+      latch.countDown();
+    });
+    try {
+      // A late frame is worth nothing
+      latch.await(E2E_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
+    return result.get();
+  }
+
+  @Override
+  public void onGroupCallVerificationStateChanged (int updatedGroupCallId, int generation, String[] newEmojis) {
+    UI.post(() -> {
+      if (controller == null || inputGroupCall == null) {
+        return;
+      }
+      if (groupCallId == 0) {
+        pendingEmojis.put(updatedGroupCallId, newEmojis);
+      } else if (updatedGroupCallId == groupCallId) {
+        emojis = newEmojis;
+        notifyListener();
+      }
+    });
+  }
+
+  /** Emoji that are the same for everyone in an encrypted call, or empty */
+  public String verificationEmojis () {
+    return emojis != null ? TextUtils.join(" ", emojis) : "";
+  }
+
+  public boolean isOfGroup () {
+    return inputGroupCall == null;
   }
 
   @Override
@@ -217,6 +362,7 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
         leave();
       } else if (isJoined && groupCall.needRejoin) {
         isJoined = false;
+        isE2eReady = false;
         controller.requestJoinPayload();
       } else if (isJoined && !groupCall.isJoined) {
         // Removed by an administrator, or joined from another device
@@ -228,9 +374,20 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
   @Override
   public void onGroupCallParticipantUpdated (int updatedGroupCallId, TdApi.GroupCallParticipant participant) {
     UI.post(() -> {
+      if (controller != null && inputGroupCall != null && groupCallId == 0) {
+        pendingParticipants.add(new PendingParticipant(updatedGroupCallId, participant));
+        return;
+      }
       if (controller == null || updatedGroupCallId != groupCallId) {
         return;
       }
+      applyParticipant(participant);
+      updateVideos();
+      notifyListener();
+    });
+  }
+
+  private void applyParticipant (TdApi.GroupCallParticipant participant) {
       TdApi.MessageSender id = participant.participantId;
       String key = id.getConstructor() == TdApi.MessageSenderUser.CONSTRUCTOR ?
         "u" + ((TdApi.MessageSenderUser) id).userId :
@@ -239,18 +396,24 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
         participants.remove(key);
       } else {
         participants.put(key, participant);
+        if (controller != null && id.getConstructor() == TdApi.MessageSenderUser.CONSTRUCTOR) {
+          long userId = ((TdApi.MessageSenderUser) id).userId;
+          controller.setAudioSource(participant.audioSourceId, userId);
+          if (participant.screenSharingAudioSourceId != 0) {
+            controller.setAudioSource(participant.screenSharingAudioSourceId, userId);
+          }
+        }
       }
       if (participant.isCurrentUser) {
         self = id;
         isMutedByAdmin = participant.isMutedForAllUsers && !participant.canUnmuteSelf;
         if (isMutedByAdmin && !isMuted) {
           isMuted = true;
-          controller.setMuted(true);
+          if (controller != null) {
+            controller.setMuted(true);
+          }
         }
       }
-      updateVideos();
-      notifyListener();
-    });
   }
 
   /** The camera and the videos of others work only while the screen of the call is visible */
@@ -379,6 +542,9 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
   }
 
   public String title () {
+    if (inputGroupCall != null) {
+      return Lang.getString(R.string.GroupCall);
+    }
     return tdlib != null ? tdlib.chatTitle(chatId) : "";
   }
 
@@ -489,7 +655,7 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
     Flavor.clearGroupVideoSinks();
     if (tdlib != null) {
       tdlib.listeners().unsubscribeFromGlobalUpdates(this);
-      if (sendLeave) {
+      if (sendLeave && groupCallId != 0) {
         tdlib.client().send(new TdApi.LeaveGroupCall(groupCallId), tdlib.silentHandler());
       }
     }
@@ -499,11 +665,21 @@ public class GroupCallService extends Service implements GroupCallListener, Grou
     audio.abandonAudioFocus(null);
     participants.clear();
     self = null;
+    // A new call must not use the id of the left one to encrypt
+    isE2eReady = false;
+    groupCallId = 0;
+    inputGroupCall = null;
+    inputKey = "";
+    emojis = null;
+    pendingParticipants.clear();
+    pendingEmojis.clear();
     isJoined = isConnected = isMutedByAdmin = false;
     isMuted = true;
     isCameraWanted = isCameraOn = false;
     current = null;
-    notifyListener();
+    if (!isSwitching) {
+      notifyListener();
+    }
   }
 
   @Override

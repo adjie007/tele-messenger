@@ -32,6 +32,9 @@ public class GroupCallActivity extends Activity {
   public static final String EXTRA_ACCOUNT_ID = "account_id";
   public static final String EXTRA_GROUP_CALL_ID = "group_call_id";
   public static final String EXTRA_CHAT_ID = "chat_id";
+  public static final String EXTRA_INVITE_LINK = "invite_link";
+  public static final String EXTRA_MESSAGE_CHAT_ID = "message_chat_id";
+  public static final String EXTRA_MESSAGE_ID = "message_id";
 
   private static final int REQUEST_MICROPHONE = 1;
   private static final int REQUEST_CAMERA = 2;
@@ -116,7 +119,8 @@ public class GroupCallActivity extends Activity {
     layout.addView(leaveButton, new LinearLayout.LayoutParams(width, height));
     setContentView(layout);
 
-    if (getIntent().hasExtra(EXTRA_GROUP_CALL_ID) && savedInstanceState == null) {
+    if ((getIntent().hasExtra(EXTRA_GROUP_CALL_ID) || getIntent().hasExtra(EXTRA_INVITE_LINK) ||
+      getIntent().hasExtra(EXTRA_MESSAGE_ID)) && savedInstanceState == null) {
       isJoining = true;
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
         checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -144,6 +148,15 @@ public class GroupCallActivity extends Activity {
 
   private void join () {
     Intent intent = getIntent();
+    if (intent.hasExtra(EXTRA_INVITE_LINK) || intent.hasExtra(EXTRA_MESSAGE_ID)) {
+      GroupCallService.joinConference(this,
+        intent.getIntExtra(EXTRA_ACCOUNT_ID, -1),
+        intent.getStringExtra(EXTRA_INVITE_LINK),
+        intent.getLongExtra(EXTRA_MESSAGE_CHAT_ID, 0),
+        intent.getLongExtra(EXTRA_MESSAGE_ID, 0)
+      );
+      return;
+    }
     GroupCallService.join(this,
       intent.getIntExtra(EXTRA_ACCOUNT_ID, -1),
       intent.getIntExtra(EXTRA_GROUP_CALL_ID, 0),
@@ -228,6 +241,8 @@ public class GroupCallActivity extends Activity {
     // No-op unless it changes; the service may have started after the screen
     service.setViewVisible(true);
     inviteButton.setEnabled(service.isConnected());
+    // Members of a group only; a call without one has no list of them
+    inviteButton.setVisibility(service.isOfGroup() ? View.VISIBLE : View.GONE);
     cameraButton.setEnabled(service.canToggleCamera());
     cameraButton.setText(Lang.getString(service.isCameraWanted() ? R.string.VoiceChatCameraOff : R.string.VoiceChatCameraOn));
     String[] keys = service.videoKeys();
@@ -238,7 +253,10 @@ public class GroupCallActivity extends Activity {
       Flavor.updateGroupVideoGrid(videoGrid, keys);
     }
     titleView.setText(service.title());
-    stateView.setText(Lang.getString(service.isConnected() ? R.string.VoiceChat : R.string.VoipConnecting));
+    String state = Lang.getString(!service.isConnected() ? R.string.VoipConnecting :
+      service.isOfGroup() ? R.string.VoiceChat : R.string.GroupCallEncrypted);
+    String emojis = service.verificationEmojis();
+    stateView.setText(emojis.isEmpty() ? state : state + "\n" + emojis);
     listView.setText(service.participantList());
     muteButton.setEnabled(service.isConnected() && !service.isMutedByAdmin());
     muteButton.setText(Lang.getString(

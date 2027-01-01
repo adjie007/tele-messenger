@@ -16,14 +16,24 @@ public final class GroupCallController {
   public interface Callback {
     void onJoinPayload (int audioSourceId, @NonNull String payload);
     void onNetworkStateChanged (boolean isConnected);
+
+    /** Encrypts or decrypts a frame of an encrypted call; on a thread of tgcalls, null drops it */
+    @Nullable byte[] onTransformData (@NonNull byte[] data, long userId, boolean isEncrypt, int unencryptedPrefixSize);
   }
 
   private final Callback callback;
   private long nativePtr;
 
-  public GroupCallController (@NonNull Callback callback) {
+  public GroupCallController (@NonNull Callback callback, boolean isConference) {
     this.callback = callback;
-    this.nativePtr = newInstance();
+    this.nativePtr = newInstance(isConference);
+  }
+
+  /** Whose the audio source is, needed to decrypt it */
+  public void setAudioSource (int audioSourceId, long userId) {
+    if (nativePtr != 0) {
+      setAudioSource(nativePtr, audioSourceId, userId);
+    }
   }
 
   public boolean isCreated () {
@@ -103,7 +113,13 @@ public final class GroupCallController {
     });
   }
 
-  private native long newInstance ();
+  @Keep
+  private byte[] handleE2e (byte[] data, long userId, boolean isEncrypt, int unencryptedPrefixSize) {
+    return callback.onTransformData(data, userId, isEncrypt, unencryptedPrefixSize);
+  }
+
+  private native long newInstance (boolean isConference);
+  private native void setAudioSource (long ptr, int audioSourceId, long userId);
   private native void requestJoinPayload (long ptr);
   private native void applyJoinResponse (long ptr, String payload);
   private native void updateMuted (long ptr, boolean isMuted);

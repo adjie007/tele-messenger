@@ -1151,6 +1151,28 @@ public final class TGMessageService extends TGMessageServiceImpl {
     );
   }
 
+  // Calls that aren't of a group
+
+  public TGMessageService (MessagesManager context, TdApi.Message msg, TdApi.MessageGroupCall groupCall) {
+    super(context, msg);
+    boolean canJoin = groupCall.duration == 0 && !groupCall.wasMissed;
+    setTextCreator(() -> getText(
+      groupCall.wasMissed ? R.string.GroupCallMissed :
+      !canJoin ? R.string.GroupCallEnded :
+      msg.isOutgoing ? R.string.GroupCallInvitationSent :
+      R.string.GroupCallInvitation
+    ));
+    if (canJoin) {
+      setOnClickListener(() -> {
+        TdApi.MessageGroupCall current = msg.content.getConstructor() == TdApi.MessageGroupCall.CONSTRUCTOR ?
+          (TdApi.MessageGroupCall) msg.content : groupCall;
+        if (current.duration == 0 && !current.wasMissed) {
+          tdlib.ui().joinGroupCall(controller(), new TdApi.InputGroupCallMessage(msg.chatId, msg.id), openParameters());
+        }
+      });
+    }
+  }
+
   // Video chats
 
   public TGMessageService (MessagesManager context, TdApi.Message msg, TdApi.MessageVideoChatStarted videoChatStarted) {

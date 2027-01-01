@@ -792,6 +792,12 @@
   <string name="VoiceChat">Voice Chat</string>
   <string name="VoiceChatJoin">Join Voice Chat</string>
   <string name="VoiceChatStart">Start Video Chat</string>
+  <string name="GroupCall">Group Call</string>
+  <string name="GroupCallEncrypted">End-to-end encrypted. These emoji are the same for everyone:</string>
+  <string name="GroupCallInvitation">Invitation to a group call. Tap to join</string>
+  <string name="GroupCallInvitationSent">Invitation to a group call</string>
+  <string name="GroupCallEnded">Group call ended</string>
+  <string name="GroupCallMissed">Missed group call</string>
   <string name="VoiceChatAddMembers">Add Members</string>
   <string name="VoiceChatSendInvite">Invite</string>
   <string name="VoiceChatNobodyToAdd">No members to add</string>
